@@ -1,0 +1,414 @@
+% !TeX program = xelatex
+% 本文件从学位论文第 3 章“平面上直线队形规避策略的应用”中提取，
+% 用于单独说明：如何通过目标排斥项与直线队形规避项，避免智能体与目标重合。
+% 编译：xelatex target_collision_avoidance.tex
+
+\documentclass[UTF8,a4paper,12pt]{ctexart}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{bm}
+\usepackage{geometry}
+\usepackage{tikz}
+\usepackage{hyperref}
+
+\geometry{margin=2.5cm}
+
+\newtheorem{assumption}{假设}
+\newtheorem{theorem}{定理}
+\newtheorem{remark}{注}
+\renewcommand{\proofname}{证明}
+
+\DeclareMathOperator{\sgn}{sgn}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\diag}{diag}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\norm}[1]{\left\lVert#1\right\rVert}
+\newcommand{\NN}{\mathbb{N}}
+\newcommand{\RR}{\mathbb{R}}
+
+\title{智能体—目标重合队形的规避方法}
+\author{摘自学位论文第 3 章}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section{问题描述}
+
+考虑由目标 $0$ 和 $N$ 个合围智能体组成的单积分多智能体系统
+\begin{equation}
+    \dot{\bm p}_i=\bm u_i,\qquad i\in\{0\}\cup\NN,
+    \label{eq:agent}
+\end{equation}
+其中下标 $i=0$ 表示目标，$i\in\NN=\{1,\dots,N\}$ 表示合围智能体；
+$\bm p_i\in\RR^2$ 为位置，$\bm u_i\in\RR^2$ 为控制输入。
+记相对位置
+\begin{equation}
+    \bm p_{i0}=\bm p_i-\bm p_0,\qquad
+    \bm p_{ij}=\bm p_i-\bm p_j.
+\end{equation}
+
+本文沿用如下假设。
+
+\begin{assumption}[目标输入有界]
+    目标的控制输入有界，即存在常数 $\bar u_0>0$，使得
+    \begin{equation}
+        \norm{\bm u_0(t)}\leq \bar u_0,\qquad \forall t\geq0.
+    \end{equation}
+\end{assumption}
+
+\begin{assumption}[初始无碰撞]
+    在初始时刻，各智能体之间的距离大于安全距离 $d$，即
+    \begin{equation}
+        \norm{\bm p_{ij}(0)}>d,\qquad
+        \forall i\in\NN,\ j\in\NN,\ i\neq j.
+    \end{equation}
+\end{assumption}
+
+合围控制的目标是：在保证智能体之间避碰的同时，使智能体集群将目标合围在凸包内部。
+原始自组织合围控制律可能出现某个智能体与目标重合的队形。
+为了排除这种队形，在控制器中引入对目标的排斥作用。
+设常数 $d^*$ 满足
+\begin{equation}
+    d^*<\frac d2,
+    \label{eq:dstar}
+\end{equation}
+并引入连续函数 $\alpha_0:(0,\infty)\to[0,\infty)$，其满足
+\begin{enumerate}
+    \item[C1] 当 $s\in(0,d^*)$ 时，$\alpha_0(s)>0$；
+    \item[C2] 当 $s\geq d^*$ 时，$\alpha_0(s)=0$；
+    \item[C3] 当 $s\to0^+$ 时，$\alpha_0(s)\to+\infty$。
+\end{enumerate}
+
+条件 C3 保证：当智能体无限接近目标时，目标排斥作用迅速增强，
+从而阻止智能体穿过目标点；条件 C2 保证：当智能体位于 $d^*$ 之外时，
+目标排斥作用关闭，不影响最终的合围队形和集群中心收敛。
+
+一个可选的函数形式为
+\begin{equation}
+    \alpha_0(s)=
+    \begin{cases}
+        \dfrac{1}{s}-\dfrac{1}{d^*},&0<s<d^*,\\[6pt]
+        0,&s\geq d^*.
+    \end{cases}
+    \label{eq:alpha0-example}
+\end{equation}
+
+\section{目标信息完全可知时的控制器}
+
+当所有智能体均可获得目标相对位置时，设计控制器
+\begin{equation}
+    \bm u_i
+    =
+    k\sgn\!\left(
+        -\bm p_{i0}
+        +\alpha_0(\norm{\bm p_{i0}})\sgn(\bm p_{i0})
+        +\bm\phi_i^R
+    \right)
+    +\bm\psi_i,
+    \label{eq:controller-full}
+\end{equation}
+其中 $k>\bar\psi+\bar u_0$ 为增益系数；
+$\bm\psi_i$ 为打破直线队形所需的旋转项，满足
+\begin{equation}
+    \norm{\bm\psi_i}\leq\bar\psi,\qquad \forall i\in\NN,\ \forall t\geq0;
+\end{equation}
+$\bm\phi_i^R$ 为邻居之间的避碰排斥项，定义为
+\begin{equation}
+    \bm\phi_i^R
+    =
+    \sum_{j\in\NN_i}
+    \alpha_r(\norm{\bm p_{ij}})
+    \sgn(\bm p_{ij}),
+    \label{eq:phiR}
+\end{equation}
+其中 $\NN_i$ 为智能体 $i$ 的邻居集合，$\alpha_r$ 为满足避碰要求的排斥函数。
+
+控制器 \eqref{eq:controller-full} 的结构可以理解为：
+\begin{itemize}
+    \item $-\bm p_{i0}$：目标对智能体的吸引作用；
+    \item $\alpha_0(\norm{\bm p_{i0}})\sgn(\bm p_{i0})$：目标对智能体的排斥作用，
+    仅在 $\norm{\bm p_{i0}}<d^*$ 时激活；
+    \item $\bm\phi_i^R$：邻居之间的避碰排斥作用；
+    \item $\bm\psi_i$：打破直线队形的旋转作用。
+\end{itemize}
+
+\begin{theorem}
+    在目标输入有界、初始无碰撞的假设下，若多智能体系统 \eqref{eq:agent}
+    采用控制器 \eqref{eq:controller-full}，且 $k>\bar\psi+\bar u_0$，
+    则闭环系统可以实现合围，并满足避碰要求。
+    进一步地，在合适的直线队形规避项 $\bm\psi_i$ 作用下，
+    最终队形中不存在智能体与目标重合。
+\end{theorem}
+
+\begin{proof}
+    选取李雅普诺夫函数
+    \begin{equation}
+        V(t)
+        =
+        \frac12\sum_{i\in\NN}\norm{\bm p_i-\bm p_0}^2
+        +\sum_{i\in\NN}\int_{\norm{\bm p_{i0}}}^{\infty}\alpha_0(s)\dd s
+        +\frac12\sum_{i\in\NN}\sum_{j\in\NN_i}
+        \int_{\norm{\bm p_{ij}}}^{\mu}\alpha_r(s)\dd s.
+        \label{eq:V}
+    \end{equation}
+    记
+    \begin{equation}
+        \bm\phi_i=\bm\phi_i^R,
+        \qquad
+        \sum_{i\in\NN}\bm\phi_i=\bm 0.
+    \end{equation}
+    沿闭环轨线对 $V$ 求导，可得
+    \begin{equation}
+        \dot V
+        =
+        \sum_{i\in\NN}(\bm u_i-\bm u_0)^T\bm p_{i0}
+        -\sum_{i\in\NN}
+        \alpha_0(\norm{\bm p_{i0}})
+        \sgn(\bm p_{i0})^T\dot{\bm p}_{i0}
+        -\sum_{i\in\NN}\bm\phi_i^T\bm u_i.
+    \end{equation}
+    利用 $\sum_{i\in\NN}\bm\phi_i^T\bm u_0=0$，整理得
+    \begin{equation}
+        \dot V
+        =
+        \sum_{i\in\NN}(\bm u_i-\bm u_0)^T
+        \left(
+            \bm p_{i0}
+            -\alpha_0(\norm{\bm p_{i0}})\sgn(\bm p_{i0})
+            -\bm\phi_i
+        \right).
+    \end{equation}
+    代入控制律 \eqref{eq:controller-full}，并利用目标输入和旋转项的有界性，
+    得到
+    \begin{equation}
+        \begin{aligned}
+            \dot V
+            &=
+            \sum_{i\in\NN}
+            \left(
+                k\sgn\!\left(
+                    -\bm p_{i0}
+                    +\alpha_0(\norm{\bm p_{i0}})\sgn(\bm p_{i0})
+                    +\bm\phi_i
+                \right)
+                +\bm\psi_i-\bm u_0
+            \right)^T\\
+            &\quad\times
+            \left(
+                \bm p_{i0}
+                -\alpha_0(\norm{\bm p_{i0}})\sgn(\bm p_{i0})
+                -\bm\phi_i
+            \right)\\
+            &\leq
+            -\sum_{i\in\NN}
+            (k-\bar u_0-\bar\psi)
+            \norm{
+                \bm p_{i0}
+                -\alpha_0(\norm{\bm p_{i0}})\sgn(\bm p_{i0})
+                -\bm\phi_i
+            }
+            \leq0.
+        \end{aligned}
+        \label{eq:dotV}
+    \end{equation}
+    由 LaSalle 不变集原理，闭环系统收敛到不变集
+    \begin{equation}
+        \mathcal S_2
+        =
+        \left\{
+            \bm p
+            \ \middle|\ 
+            \left(
+                1-\frac{\alpha_0(\norm{\bm p_{i0}})}{\norm{\bm p_{i0}}}
+            \right)\bm p_{i0}
+            =\bm\phi_i,\quad
+            \forall i\in\NN
+        \right\}.
+        \label{eq:S2}
+    \end{equation}
+
+    在 $\mathcal S_2$ 中，若所有智能体均位于目标距离 $d^*$ 之外，则
+    $\alpha_0(\norm{\bm p_{i0}})=0$，从而
+    \begin{equation}
+        \sum_{i\in\NN}\bm p_{i0}=\sum_{i\in\NN}\bm\phi_i=\bm 0,
+    \end{equation}
+    即目标位于智能体集群的凸包中心附近，合围性质成立。
+
+    当某个智能体进入目标的 $d^*$ 邻域时，由于 $\alpha_0$ 在 $s\to0^+$ 时趋于无穷，
+    目标排斥项会阻止该智能体继续向目标点运动，因此智能体不能穿过目标。
+    但是，若智能体与目标共线，则可能形成如图 \ref{fig:target-repulsion-failed}
+    所示的目标阻塞智能体的队形。
+    因此，必须同时引入直线队形规避项 $\bm\psi_i$，使智能体离开共线队形，
+    绕到目标的另一侧完成合围。在线性队形被打破后，若有智能体停留在目标
+    $d^*$ 邻域内，则根据几何关系和目标排斥作用，其会被推向目标外侧，
+    最终所有智能体均位于 $d^*$ 之外，且目标被包围在智能体凸包内。
+\end{proof}
+
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[scale=0.9]
+        \draw[white] (0,0.8)--(0,-0.8);
+        \draw[dashed] (-0.8,0)--(4.5,0);
+        \filldraw[] (-0.3,0) circle (0.1)
+        (1,0) circle (0.1)
+        (2.1,0) circle (0.1)
+        (3.3,0) circle (0.1);
+        \filldraw[black] (4-0.1,-0.1) rectangle (4+0.1,0.1);
+    \end{tikzpicture}
+    \hspace{2cm}
+    \begin{tikzpicture}[scale=0.9]
+        \draw[white] (0,0.8)--(0,-0.8);
+        \draw[dashed] (-0.8,0)--(4.5,0);
+        \filldraw[] (-0.3,0) circle (0.1)
+        (0.9,0) circle (0.1)
+        (2,0) circle (0.1)
+        (4,0) circle (0.1);
+        \filldraw[black] (3-0.1,-0.1) rectangle (3+0.1,0.1);
+    \end{tikzpicture}
+    \caption{无直线队形规避时，可能出现的目标阻塞智能体的情形}
+    \label{fig:target-repulsion-failed}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[scale=1.0]
+        \filldraw[black] (0,-0.1) rectangle (0.2,0.1)
+        node[right] (target) {目标};
+        \draw[fill=black] (-1,0) circle(0.1) node[above] (a) {$a$};
+        \draw[fill=black] (-0.6,1) circle(0.1) node[right] (b) {$b$};
+        \draw[fill=black] (-0.6,-1) circle(0.1) node[right] (c) {$c$};
+        \draw[dashed] (-4,0)--(1,0);
+        \draw[dashed] (-0.6,1)--(-1,0)--(-0.6,-1);
+        \draw[] (-3,0) circle(0.1);
+        \draw[] (-2,1) circle(0.1);
+        \draw[] (-3.4,-1) circle(0.1);
+    \end{tikzpicture}
+    \caption{假设稳态目标不在凸包范围内的情形}
+    \label{fig:target-outside-convexhull}
+\end{figure}
+
+\section{目标信息部分可知时的控制器}
+
+当只有部分智能体可以直接测量目标相对位置时，为每个智能体配置分布式估计器。
+记 $\bm\xi_i$ 为智能体 $i$ 对 $\bm p_i-\bm p_0$ 的估计，即
+$\bm\xi_i\to\bm p_i-\bm p_0$。
+定义
+\begin{equation}
+    \bm y_i
+    =
+    b_i(\bm\xi_i-\bm p_i+\bm p_0)
+    +\sum_{j\in\NN_i(0)}
+    a_{ij}(0)(\bm\xi_i-\bm\xi_j-\bm p_i+\bm p_j),
+\end{equation}
+其中 $b_i>0$ 表示智能体 $i$ 可以直接测量目标，$b_i=0$ 表示不能直接测量。
+设计估计器
+\begin{equation}
+    \dot{\bm\xi}_i=-k_\xi\sgn(\bm y_i)+\bm u_i,
+    \label{eq:observer}
+\end{equation}
+其中 $k_\xi$ 的选取满足
+\begin{equation}
+    k_\xi>
+    \frac{\lambda_{\min}(0)+1}{\lambda_{\min}(0)}\bar u_0
+    +\frac{k+\bar\psi}{\lambda_{\min}(0)},
+\end{equation}
+$\lambda_{\min}(t)$ 为矩阵 $M(t)=L(t)+B$ 的最小特征值。
+
+结合估计值，设计控制器
+\begin{equation}
+    \bm u_i
+    =
+    k\sgn\!\left(
+        -\bm\xi_i
+        +\alpha_0(\norm{\bm\xi_i})\sgn(\bm\xi_i)
+        +\bm\phi_i^R
+        +\bm\phi_i^P
+    \right)
+    +\bm\psi_i,
+    \label{eq:controller-ofb}
+\end{equation}
+其中 $\bm\phi_i^R$ 为邻居避碰排斥项，$\bm\phi_i^P$ 为保持通信网络连通的吸引项，
+其表达式分别为
+\begin{equation}
+    \bm\phi_i^R
+    =
+    \sum_{j\in\NN_i}
+    \alpha_r(\norm{\bm p_{ij}})
+    \sgn(\bm p_{ij}),
+    \qquad
+    \bm\phi_i^P
+    =
+    \sum_{j\in\NN_i(0)}
+    \alpha_p(\norm{\bm p_{ij}})
+    \sgn(\bm p_{ij}).
+\end{equation}
+目标排斥项 $\alpha_0(\norm{\bm\xi_i})\sgn(\bm\xi_i)$ 仅使用估计值，
+不需要智能体直接知道目标的真实相对位置。
+当智能体与目标距离小于 $d^*$ 时，该项激活；当距离大于等于 $d^*$ 时，
+该项为零。
+
+在输出反馈情形下，仅靠目标排斥项仍可能因目标阻塞而无法完成合围，
+如图 \ref{fig:target-repulsion-obf} 所示。
+因此需要选取合适的直线规避项。一种可选设计为
+\begin{equation}
+    \bm\psi_i
+    =
+    \delta\beta_1\beta_2\mathbf R\bm\xi_i,
+    \label{eq:psi-ofb}
+\end{equation}
+其中
+\begin{equation}
+    \beta_1=\max\{d^*-\norm{\bm\xi_i},0\},
+    \qquad
+    \beta_2=\sum_{j\in\NN_i}
+    \max\{\angle(-\bm\xi_i,\bm p_{ij}),0\},
+\end{equation}
+$\mathbf R$ 为 $90^\circ$ 逆时针旋转矩阵，
+$\delta>0$ 为小常数。
+$\beta_1$ 用于在智能体接近目标时激活规避作用，
+$\beta_2$ 用于检测并打破直线队形。
+
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[scale=1.0]
+        \filldraw[black] (0,-0.1) rectangle (0.2,0.1)
+        node[right] (target) {目标};
+        \draw[fill=black] (-1,0) circle(0.1) node[above] (a) {$a$};
+        \draw[fill=black] (-0.6,1) circle(0.1) node[right] (b) {$b$};
+        \draw[fill=black] (-0.6,-1) circle(0.1) node[right] (c) {$c$};
+        \draw[fill=black] (-4,0) circle(0.1) node[above] (d) {$d$};
+        \draw[fill=black] (-2.2,0) circle(0.1) node[above] (e) {$e$};
+        \draw[dashed] (-4,0)--(1,0);
+        \draw[dashed] (-0.6,1)--(-1,0)--(-0.6,-1);
+    \end{tikzpicture}
+    \caption{考虑目标排斥作用下无法实现输出反馈合围的特例}
+    \label{fig:target-repulsion-obf}
+\end{figure}
+
+\section{方法小结}
+
+文中已有的目标—智能体碰撞/重合规避方法可以概括为：
+
+\begin{enumerate}
+    \item 在原有合围控制律中增加目标排斥项
+    $\alpha_0(\norm{\bm p_{i0}})\sgn(\bm p_{i0})$；
+    \item 通过 $\alpha_0$ 在 $s\to0^+$ 时趋于无穷的性质，阻止智能体穿过目标；
+    \item 通过 $d^*$ 阈值使目标排斥项只在目标附近激活，离开后自动关闭，
+    从而不影响最终的凸包合围；
+    \item 同时引入直线队形规避项 $\bm\psi_i$，避免智能体与目标共线时被目标“堵住”；
+    \item 在目标信息部分可知时，用分布式估计值 $\bm\xi_i$ 代替真实相对位置，
+    并把保持通信网络连通的吸引项 $\bm\phi_i^P$ 一并加入控制器。
+\end{enumerate}
+
+\begin{remark}
+    上述方法的核心是“目标排斥 + 直线队形规避”。
+    若需要进一步保证智能体与目标之间的物理安全距离 $\rho>0$，
+    可将 $\alpha_0$ 的奇点从 $0$ 移到 $\rho$，并相应修改安全集和定理条件。
+    本文件只提取论文中已有的方法，不展开该扩展。
+\end{remark}
+
+\end{document}
