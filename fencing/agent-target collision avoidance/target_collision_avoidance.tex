@@ -29,12 +29,17 @@
 \newcommand{\RR}{\mathbb{R}}
 
 \title{智能体—目标重合队形的规避方法}
-\author{摘自学位论文第 3 章}
+\author{刘成}
 \date{}
 
 \begin{document}
 
 \maketitle
+
+\begin{center}
+    本文内容基于学位论文（\url{https://github.com/SYSUsz422/thesis2025MS_liuch586}）第 3 章。
+    本文拓展了到智能体和目标之间需要保证大于一定距离的情况，并完善了包含保持连通机制时的处理方法。
+\end{center}
 
 \section{问题描述}
 
@@ -60,7 +65,7 @@ $\bm p_i\in\RR^2$ 为位置，$\bm u_i\in\RR^2$ 为控制输入。
     \end{equation}
 \end{assumption}
 
-\begin{assumption}[初始无碰撞]
+\begin{assumption}[初始智能体间无碰撞]
     在初始时刻，各智能体之间的距离大于安全距离 $d$，即
     \begin{equation}
         \norm{\bm p_{ij}(0)}>d,\qquad
@@ -70,29 +75,36 @@ $\bm p_i\in\RR^2$ 为位置，$\bm u_i\in\RR^2$ 为控制输入。
 
 合围控制的目标是：在保证智能体之间避碰的同时，使智能体集群将目标合围在凸包内部。
 原始自组织合围控制律可能出现某个智能体与目标重合的队形。
-为了排除这种队形，在控制器中引入对目标的排斥作用。
-设常数 $d^*$ 满足
-\begin{equation}
-    d^*<\frac d2,
-    \label{eq:dstar}
-\end{equation}
-并引入连续函数 $\alpha_0:(0,\infty)\to[0,\infty)$，其满足
+为了排除这种队形，本文进一步要求目标和智能体之间的距离始终大于一个距离$\underline\sigma \geq 0$，
+即$\|p_{i0}\| > \underline\sigma$，对所有$t \geq 0$成立。
+
+因此，需要增加假设：
+\begin{assumption}[初始智能体与目标无碰撞]
+    在初始时刻，各智能体之间的距离大于安全距离 $d$，即
+    \begin{equation}
+        \norm{\bm p_{i0}(0)} > \underline\sigma,\quad
+        \forall~ i\in\NN.
+    \end{equation}
+\end{assumption}
+
+在控制器中引入对目标的排斥作用。
+引入连续函数 $\alpha_0:(\underline\sigma,\infty)\to[0,\infty)$，其满足
 \begin{enumerate}
-    \item[C1] 当 $s\in(0,d^*)$ 时，$\alpha_0(s)>0$；
-    \item[C2] 当 $s\geq d^*$ 时，$\alpha_0(s)=0$；
-    \item[C3] 当 $s\to0^+$ 时，$\alpha_0(s)\to+\infty$。
+    \item[C1] 当 $s \in (\underline\sigma,\bar\sigma)$ 时，$\alpha_0(s)>0$，并且当 $s \to \underline\sigma^+$ 时，$\alpha_0(s)\to+\infty$；
+    \item[C2] 当 $s \geq \bar\sigma$ 时，$\alpha_0(s)=0$。
 \end{enumerate}
 
-条件 C3 保证：当智能体无限接近目标时，目标排斥作用迅速增强，
-从而阻止智能体穿过目标点；条件 C2 保证：当智能体位于 $d^*$ 之外时，
+条件 C1 保证：当智能体无限接近目标时，目标排斥作用迅速增强，
+从而阻止智能体穿过目标点；条件 C2 保证：当智能体位于 $\bar\sigma$ 之外时，
 目标排斥作用关闭，不影响最终的合围队形和集群中心收敛。
 
 一个可选的函数形式为
 \begin{equation}
     \alpha_0(s)=
     \begin{cases}
-        \dfrac{1}{s}-\dfrac{1}{d^*},&0<s<d^*,\\[6pt]
-        0,&s\geq d^*.
+        \dfrac{1}{s - \underline\sigma}-\dfrac{1}{\bar\sigma - \underline\sigma},
+        & \underline\sigma < s < \bar\sigma,\\
+        0,&s \geq \bar\sigma.
     \end{cases}
     \label{eq:alpha0-example}
 \end{equation}
@@ -131,14 +143,14 @@ $\bm\phi_i^R$ 为邻居之间的避碰排斥项，定义为
 \begin{itemize}
     \item $-\bm p_{i0}$：目标对智能体的吸引作用；
     \item $\alpha_0(\norm{\bm p_{i0}})\sgn(\bm p_{i0})$：目标对智能体的排斥作用，
-    仅在 $\norm{\bm p_{i0}}<d^*$ 时激活；
+    仅在 $\norm{\bm p_{i0}}<\bar\sigma$ 时激活；
     \item $\bm\phi_i^R$：邻居之间的避碰排斥作用；
     \item $\bm\psi_i$：打破直线队形的旋转作用。
 \end{itemize}
 
 \begin{theorem}
     在目标输入有界、初始无碰撞的假设下，若多智能体系统 \eqref{eq:agent}
-    采用控制器 \eqref{eq:controller-full}，且 $k>\bar\psi+\bar u_0$，
+    采用控制器 \eqref{eq:controller-full}，且 $k>\bar\psi+\bar u_0$，\textcolor{red}{$\bar\sigma < d/2$}
     则闭环系统可以实现合围，并满足避碰要求。
     进一步地，在合适的直线队形规避项 $\bm\psi_i$ 作用下，
     最终队形中不存在智能体与目标重合。
@@ -231,24 +243,14 @@ $\bm\phi_i^R$ 为邻居之间的避碰排斥项，定义为
         \label{eq:S2}
     \end{equation}
 
-    在 $\mathcal S_2$ 中，若所有智能体均位于目标距离 $d^*$ 之外，则
-    $\alpha_0(\norm{\bm p_{i0}})=0$，从而
-    \begin{equation}
-        \sum_{i\in\NN}\bm p_{i0}=\sum_{i\in\NN}\bm\phi_i=\bm 0,
-    \end{equation}
-    即目标位于智能体集群的凸包中心附近，合围性质成立。
-
-    当某个智能体进入目标的 $d^*$ 邻域时，由于 $\alpha_0$ 在 $s\to0^+$ 时趋于无穷，
+    当某个智能体进入目标的 $\bar\sigma$ 邻域时，由于 $\alpha_0$ 在 $s \to \sigma^+$ 时趋于无穷，
     目标排斥项会阻止该智能体继续向目标点运动，因此智能体不能穿过目标。
     但是，若智能体与目标共线，则可能形成如图 \ref{fig:target-repulsion-failed}
     所示的目标阻塞智能体的队形。
     因此，必须同时引入直线队形规避项 $\bm\psi_i$，使智能体离开共线队形，
-    绕到目标的另一侧完成合围。在线性队形被打破后，若有智能体停留在目标
-    $d^*$ 邻域内，则根据几何关系和目标排斥作用，其会被推向目标外侧，
-    最终所有智能体均位于 $d^*$ 之外，且目标被包围在智能体凸包内。
-\end{proof}
+    绕到目标的另一侧完成合围。
 
-\begin{figure}[htbp]
+\begin{figure}[!h]
     \centering
     \begin{tikzpicture}[scale=0.9]
         \draw[white] (0,0.8)--(0,-0.8);
@@ -273,6 +275,14 @@ $\bm\phi_i^R$ 为邻居之间的避碰排斥项，定义为
     \label{fig:target-repulsion-failed}
 \end{figure}
 
+    此处，使用反证法和几何方法证明合围性质。
+    已知稳态队形非直线队形，并且各个智能体相对目标的速度为零，位置满足\eqref{eq:S2}。
+    假设目标不在智能体形成的凸包内，如图\ref{fig:target-outside-convexhull}。
+    以智能体$a$和目标所在的直线，可以将集群分为三部分，在直线上的记为子集群$A$，两侧分别记为子集群$B$和$C$，
+    显然，目标对智能体$b$和$c$的作用为吸引作用，而左侧的智能体只会对其产生排斥作用，
+    这个总作用会使得智能体绕$a$向目标的方向移动，直到目标被智能体包围在智能体$a$,$b$,$c$组成的凸包范围内。
+    至此，添加目标排斥作用后的算法在直线队形规避项的作用下，实现了对目标的渐近合围。
+
 \begin{figure}[htbp]
     \centering
     \begin{tikzpicture}[scale=1.0]
@@ -290,6 +300,8 @@ $\bm\phi_i^R$ 为邻居之间的避碰排斥项，定义为
     \caption{假设稳态目标不在凸包范围内的情形}
     \label{fig:target-outside-convexhull}
 \end{figure}
+\end{proof}
+
 
 \section{目标信息部分可知时的控制器}
 
@@ -301,8 +313,8 @@ $\bm\xi_i\to\bm p_i-\bm p_0$。
     \bm y_i
     =
     b_i(\bm\xi_i-\bm p_i+\bm p_0)
-    +\sum_{j\in\NN_i(0)}
-    a_{ij}(0)(\bm\xi_i-\bm\xi_j-\bm p_i+\bm p_j),
+    +\sum_{j\in\NN_i(t)}
+    (\bm\xi_i-\bm\xi_j-\bm p_i+\bm p_j),
 \end{equation}
 其中 $b_i>0$ 表示智能体 $i$ 可以直接测量目标，$b_i=0$ 表示不能直接测量。
 设计估计器
@@ -313,10 +325,10 @@ $\bm\xi_i\to\bm p_i-\bm p_0$。
 其中 $k_\xi$ 的选取满足
 \begin{equation}
     k_\xi>
-    \frac{\lambda_{\min}(0)+1}{\lambda_{\min}(0)}\bar u_0
-    +\frac{k+\bar\psi}{\lambda_{\min}(0)},
+    \frac{\lambda_{\min}+1}{\lambda_{\min}}\bar u_0
+    +\frac{k+\bar\psi}{\lambda_{\min}},
 \end{equation}
-$\lambda_{\min}(t)$ 为矩阵 $M(t)=L(t)+B$ 的最小特征值。
+$\lambda_{\min}$ 为矩阵 $M(t)=L(t)+B$ 的最小特征值。
 
 结合估计值，设计控制器
 \begin{equation}
@@ -324,7 +336,7 @@ $\lambda_{\min}(t)$ 为矩阵 $M(t)=L(t)+B$ 的最小特征值。
     =
     k\sgn\!\left(
         -\bm\xi_i
-        +\alpha_0(\norm{\bm\xi_i})\sgn(\bm\xi_i)
+        +\alpha_0(\norm{\bm{p}_{i0}})\sgn(\bm{p}_{i0})
         +\bm\phi_i^R
         +\bm\phi_i^P
     \right)
@@ -342,14 +354,33 @@ $\lambda_{\min}(t)$ 为矩阵 $M(t)=L(t)+B$ 的最小特征值。
     \qquad
     \bm\phi_i^P
     =
-    \sum_{j\in\NN_i(0)}
+    \textcolor{red}{\gamma_{i}(t)} 
+    \sum_{j\in\NN_i(t)} 
     \alpha_p(\norm{\bm p_{ij}})
     \sgn(\bm p_{ij}).
 \end{equation}
-目标排斥项 $\alpha_0(\norm{\bm\xi_i})\sgn(\bm\xi_i)$ 仅使用估计值，
-不需要智能体直接知道目标的真实相对位置。
-当智能体与目标距离小于 $d^*$ 时，该项激活；当距离大于等于 $d^*$ 时，
-该项为零。
+连续函数 $\alpha_p: ( d, \mu ) \mapsto (-\infty,0]$ 满足
+\begin{enumerate}
+	\item[A1.] $\alpha_p(s) = 0$ , $\forall ~ s \in ( d, l_p )$;
+	\item[A2.] $\lim_{s \to \mu^-} \alpha_p(s) = - \infty$. 
+\end{enumerate}
+连续函数 \( \alpha_r: ( d, \infty ) \mapsto [ 0, \infty ) \) 满足
+\begin{enumerate}
+    \item[B1.] \( \lim_{s \to d^+} \alpha_r(s) = + \infty \);
+    \item[B2.] $\alpha_r(s) = 0$, $\forall ~ s \in [ l_r, \infty )$. 
+\end{enumerate}
+
+\textcolor{red}{我们假设智能体如果在目标的$\bar\sigma$范围内，此时其可以探测到目标}。
+目标排斥项 $\alpha_0(\norm{\bm{p}_{i0}})\sgn(\bm{p}_{i0})$ 使用智能体相对目标的真实相对位置。
+当智能体与目标距离小于 $\bar\sigma$ 时，该项激活；当距离大于等于 $\bar\sigma$ 时，该项为零。
+相比于传统的合围算法，此处我们添加了$\gamma_{i}$，其确保只在出现了智能体即将离开通信范围的时候，起作用。
+其定义为：
+\begin{equation}
+    \gamma_{ij}(t)=\begin{cases}
+        1, & \{j\in\NN_i : \|p_{ij}\|\leq l_p\} = \emptyset \\
+        0, & \text{otherwise}.
+    \end{cases}
+\end{equation}
 
 在输出反馈情形下，仅靠目标排斥项仍可能因目标阻塞而无法完成合围，
 如图 \ref{fig:target-repulsion-obf} 所示。
@@ -362,7 +393,7 @@ $\lambda_{\min}(t)$ 为矩阵 $M(t)=L(t)+B$ 的最小特征值。
 \end{equation}
 其中
 \begin{equation}
-    \beta_1=\max\{d^*-\norm{\bm\xi_i},0\},
+    \beta_1=\max\{\bar\sigma-\norm{\bm\xi_i},0\},
     \qquad
     \beta_2=\sum_{j\in\NN_i}
     \max\{\angle(-\bm\xi_i,\bm p_{ij}),0\},
@@ -397,7 +428,7 @@ $\beta_2$ 用于检测并打破直线队形。
     \item 在原有合围控制律中增加目标排斥项
     $\alpha_0(\norm{\bm p_{i0}})\sgn(\bm p_{i0})$；
     \item 通过 $\alpha_0$ 在 $s\to0^+$ 时趋于无穷的性质，阻止智能体穿过目标；
-    \item 通过 $d^*$ 阈值使目标排斥项只在目标附近激活，离开后自动关闭，
+    \item 通过 $\bar\sigma$ 阈值使目标排斥项只在目标附近激活，离开后自动关闭，
     从而不影响最终的凸包合围；
     \item 同时引入直线队形规避项 $\bm\psi_i$，避免智能体与目标共线时被目标“堵住”；
     \item 在目标信息部分可知时，用分布式估计值 $\bm\xi_i$ 代替真实相对位置，
