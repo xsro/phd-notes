@@ -139,7 +139,7 @@ $\angle(\bm x,\bm y)=\arccos\!\big(\bm x^T\bm y/(\norm{\bm x}\norm{\bm y})\big)$
 在控制器中引入对目标的排斥作用。
 引入连续函数 $\alpha_0:(\underline\sigma,\infty)\to[0,\infty)$，其满足
 \begin{enumerate}
-    \item[C1] $\alpha_0(s)>0$，$\forall s\in(\underline\sigma,\bar\sigma)$，
+    \item[C1] $\alpha_0(\sigma)>0$，$\forall \sigma\in(\underline\sigma,\bar\sigma)$，
     且 $\displaystyle\int_{\underline\sigma}^{s}\alpha_0(r)\dd r=+\infty$，$\forall s>\underline\sigma$
     （例如 $\lim_{s\to\underline\sigma^+}\alpha_0(s)=+\infty$ 即可保证这一点）；
     \item[C2] $\alpha_0(s)=0$，$\forall s\geq \bar\sigma$，且 $\alpha_0$ 在
@@ -147,7 +147,7 @@ $\angle(\bm x,\bm y)=\arccos\!\big(\bm x^T\bm y/(\norm{\bm x}\norm{\bm y})\big)$
 \end{enumerate}
 定义
 \begin{equation}
-    \Phi_0(s)=\int_{\min\{s,\bar\sigma\}}^{\bar\sigma}\alpha_0(r)\dd r\ \ge0,
+    \Phi_0(s)=\int_{\min\{s,\bar\sigma\}}^{\bar\sigma}\alpha_0(\sigma)\dd \sigma\ \ge0,
     \qquad s>\underline\sigma .
     \label{eq:Phi0}
 \end{equation}
