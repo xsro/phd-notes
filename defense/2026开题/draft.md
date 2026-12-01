@@ -39,11 +39,9 @@
 
 ### 3. 预期创新点概述
 
-1. **模型异构**：首次建立覆盖单积分器、双积分器乃至异构 Euler–Lagrange 系统的自组织合围统一框架，同构一阶、二阶结果成为其特例。
-2. **时间可指定**：将预设时间机制引入自组织合围，使「目标进入凸包」的时刻成为可设计的任务参数，而非初值与增益的间接结果。
-3. **传感受限**：在仅位移测量、乃至仅方位（bearing）约束信息下实现自组织合围，并给出估计器有效性所依赖的可观测性/持续激励条件。
-4. **性能可设计**：将预设性能包络与人工势场的硬安全约束相容化，使合围误差的超调、收敛速率与稳态精度在控制器设计之前即被显式规定。
-5. **实验支撑**：在真实机器人集群上复现混合阶次动力学与分布式信息模式，给出可量化的合围、避碰与连通性指标。
+本文拟从模型、时间、信息和性能四个层面推进自组织合围研究。在模型层面，建立兼容单积分器、双积分器与异构 Euler–Lagrange 系统的分析框架，使同构一阶、二阶情形成为其中的特例；在时间层面，引入预设时间机制，使目标进入集群凸包的时刻能够作为任务参数设计，而不再仅由初值和增益间接决定。
+
+在信息受限的条件下，本文拟从仅位移测量进一步研究仅方位（bearing）约束信息下的合围，并明确估计器所需的可观测性与持续激励条件。同时，将预设性能包络与人工势场提供的硬安全约束相结合，在控制设计阶段规定合围误差的超调、收敛速率与稳态精度。上述理论结果将通过真实机器人集群验证，重点考察混合阶次动力学与分布式信息模式的软件复现，以及合围、避碰和连通性等可量化指标。
 
 ---
 
@@ -51,15 +49,15 @@
 
 ### 2.1 研究背景与意义
 
-**（1）海洋权益维护与岛礁防卫的现实需求。** 我国拥有 1.8 万公里海岸线与 6900 多个 500 平方米以上的海岛，海洋资源种类与数量极为丰富，但传统人工作业方式效率低，难以有效开发海洋资源、维护海洋权益。水面无人艇（USV）作为新型海上智能平台，具备可回收、可重复使用、零伤亡、成本低、机动性强、可长时间连续运行等优势，已在扫雷、电子信息战、情报监视、反恐、精确打击、资源勘探、水质监测等军民领域发挥作用<sup>[1]</sup>。近年来海洋冲突加剧，他国军舰在我国领海活动频繁，严重威胁我国海洋权益与岛礁安全；在战略岛礁防护任务中，**协同合围**是一种能够有效驱逐危险目标的常用战术，利用无人艇集群实施协同合围具有成本低、精度高、灵活性大的优点，可显著提升岛礁防卫的效率与范围<sup>[1]</sup>。
+海洋权益维护与岛礁防卫提出了现实需求。 我国拥有 1.8 万公里海岸线与 6900 多个 500 平方米以上的海岛，海洋资源种类与数量极为丰富，但传统人工作业方式效率低，难以有效开发海洋资源、维护海洋权益。水面无人艇（USV）作为新型海上智能平台，具备可回收、可重复使用、零伤亡、成本低、机动性强、可长时间连续运行等优势，已在扫雷、电子信息战、情报监视、反恐、精确打击、资源勘探、水质监测等军民领域发挥作用<sup>[1]</sup>。近年来海洋冲突加剧，他国军舰在我国领海活动频繁，严重威胁我国海洋权益与岛礁安全；在战略岛礁防护任务中，**协同合围**是一种能够有效驱逐危险目标的常用战术，利用无人艇集群实施协同合围具有成本低、精度高、灵活性大的优点，可显著提升岛礁防卫的效率与范围<sup>[1]</sup>。
 
-**（2）水下与空中平台的协同作业需求。** 自主水下航行器（AUV）集成了水下目标探测识别、导航控制、数据融合等子系统，体积小巧灵活、作业半径大，是未来开发海洋的首选工具之一；而多航行器协同作业可完成单平台难以胜任的大范围、高时效任务，如大尺度海底地形地貌勘探、海洋搜救、水雷探测等<sup>[2]</sup>。随着无人系统由单平台作业向多平台、跨介质、立体化协同演进，由 UAV（空中）、USV（水面）与 UUV（水下）构成的跨域集群能够综合空中快速机动、水面持续航行与水下隐蔽探测的优势，突破单一水面平台在感知范围、作业空间与任务形态上的限制<sup>[49]</sup>。
+跨平台协同还扩展到水下与空中。 自主水下航行器（AUV）集成了水下目标探测识别、导航控制、数据融合等子系统，体积小巧灵活、作业半径大，是未来开发海洋的首选工具之一；而多航行器协同作业可完成单平台难以胜任的大范围、高时效任务，如大尺度海底地形地貌勘探、海洋搜救、水雷探测等<sup>[2]</sup>。随着无人系统由单平台作业向多平台、跨介质、立体化协同演进，由 UAV（空中）、USV（水面）与 UUV（水下）构成的跨域集群能够综合空中快速机动、水面持续航行与水下隐蔽探测的优势，突破单一水面平台在感知范围、作业空间与任务形态上的限制<sup>[48]</sup>。
 
-**（3）异构性是工程常态，而非特例。** 实际任务中参与合围的平台往往具有不同模型：无人车通常建模为一阶（速度可控）系统，无人机、无人艇常建模为二阶系统，机械臂、水面船与水下航行器则更宜用 Euler–Lagrange 方程描述，且各平台的惯量、科氏项、重力/浮力项与未知参数互不相同。已有的自组织合围控制律几乎全部针对同一动力学阶次的同构集群设计，其误差动态与反馈结构在异构情形下不再通用，**直接推广是同构结论无法回避的困难**<sup>[32]</sup>。
+在这类跨平台任务中，模型异构是常态。 实际任务中参与合围的平台往往具有不同模型：无人车通常建模为一阶（速度可控）系统，无人机、无人艇常建模为二阶系统，机械臂、水面船与水下航行器则更宜用 Euler–Lagrange 方程描述，且各平台的惯量、科氏项、重力/浮力项与未知参数互不相同。已有的自组织合围控制律几乎全部针对同一动力学阶次的同构集群设计，其误差动态与反馈结构在异构情形下不再通用，**直接推广是同构结论无法回避的困难**<sup>[14]–[24]</sup>。
 
-**（4）自组织是紧急任务下的必然选择。** 合围任务往往具有突发性与时效性，因系统模型不确定与外部干扰，事先指定合适的包围队形或个体与目标的相持距离通常不可行；军事上对敌方目标的包围打击或对我方目标的包围保护，其首要任务是把目标包围在集群凸包内部，而无需对凸包形状作特殊指定<sup>[2]</sup>。因此，「无预设队形、由局部吸引—排斥行为自底向上涌现队形」的自组织合围相较传统基于期望构型的包围/环形编队控制，更契合实际需求。
+突发任务也要求集群具备自组织能力。 合围任务往往具有突发性与时效性，因系统模型不确定与外部干扰，事先指定合适的包围队形或个体与目标的相持距离通常不可行；军事上对敌方目标的包围打击或对我方目标的包围保护，其首要任务是把目标包围在集群凸包内部，而无需对凸包形状作特殊指定<sup>[2]</sup>。因此，「无预设队形、由局部吸引—排斥行为自底向上涌现队形」的自组织合围相较传统基于期望构型的包围/环形编队控制，更契合实际需求。
 
-**（5）理论意义。** 异构集群自组织合围把模型异构性、信息约束性、时间约束性与性能约束性四类难点耦合在同一闭环中，其研究可望在以下方面推动多智能体控制理论：非同一阶次系统的误差降维与凸包包含判别；距离依赖时变拓扑下「估计—控制」的可分离性；预设时间/预设性能约束与硬安全约束的相容性；方位受限信息下的可观测性与持续激励条件设计。
+从理论上看，异构集群自组织合围把模型异构性、信息约束性、时间约束性与性能约束性四类难点耦合在同一闭环中，其研究可望在以下方面推动多智能体控制理论：非同一阶次系统的误差降维与凸包包含判别；距离依赖时变拓扑下「估计—控制」的可分离性；预设时间/预设性能约束与硬安全约束的相容性；方位受限信息下的可观测性与持续激励条件设计。
 
 ### 2.2 国内外研究现状
 
@@ -67,12 +65,11 @@
 
 集群协同合围的理论支撑是多智能体协同控制理论，其思想源于生物群集动力学研究。1986 年 Reynolds 等提出自然界群体的「排斥、聚集、速度匹配」三条基本规则并计算机复现了群体行为，成为后续被广泛采纳的经典规则<sup>[1]</sup>。协同编队研究可按机理分为无领导者编队法与领导—跟随编队法：前者通过邻居交互实现预设队形，便于冗余与容错设计；后者把智能体分为领导群与跟随群，由领导群扮演聚集者角色<sup>[1]</sup>。随着任务复杂化，领导—跟随框架衍生出**包含控制**与**包围（合围）控制**两个典型分支：包含控制驱动跟随者进入领导者群构成的凸包并随之移动（典型应用于危险品处理、搜救、协同运输）；合围控制可视为其逆问题，核心是协同驱动多个智能体包围领导者（目标），与无人艇集群系统结合紧密，在战略岛礁防卫与威胁驱逐中用途广泛<sup>[1]</sup>。
 
-按合围思路划分，现有算法主要分为**轨迹合围法**与**凸包合围法**<sup>[1]</sup>：
+按合围思路划分，现有算法主要分为**轨迹合围法**与**凸包合围法**<sup>[1]</sup>。前者驱动集群以旋转运动形成包围目标的轨迹。Marshall 等基于循环追踪原理研究静止目标，Kim 等将分布式循环追踪推广至三维运动目标，Guo 等利用邻居相对位置设计分布式方法，Zheng 等则研究仅依赖方位信息的点目标与圆盘目标合围。其后，Sharma 等将目标信息放宽为部分个体可感知；余等讨论固定或切换拓扑下的非完备系统；Shi 等研究部分可知的多静止目标；Dou 等把目标估计、避碰和仅方位角检测纳入合围设计；Yang 等研究方位信息下的单目标轨迹<sup>[1]</sup>。不过，轨迹形成包围态势并不必然意味着目标始终位于集群凸包内<sup>[1]</sup>，因此本文以凸包包含作为合围的几何判据。
 
-- **轨迹合围法**：驱动集群通过旋转形成的运动轨迹包围目标。Marshall 等首次基于循环追踪原理对静止目标实现合围；Kim 等提出三维空间分布式循环追踪控制器形成预设追踪编队包围运动目标；Guo 等基于相对邻居位置提出分布式运动目标包围方法；Zheng 等设计仅依赖方位的合围控制器，可对点目标与圆盘目标实现合围。此后研究进一步放松「目标信息被所有个体感知」的假设：Sharma 等基于部分感知目标信息设计鲁棒合围控制器；余等针对固定有向拓扑、切换拓扑与个体目标速度受限等情形设计了非完备系统的协同合围控制器；Shi 等研究多个静止目标部分可知的情形；Dou 等同时考虑运动目标估计与避碰，基于输出调节理论设计协同合围策略，并进一步研究仅依赖方位角检测的分布式目标定位与协同合围；Yang 等研究了方位信息下的单目标合围轨迹<sup>[1]</sup>。轨迹合围法的一个共性不足是**未从数学意义上严格保证目标在每一时刻都被包围**<sup>[1]</sup>，因此本文统一采用凸包合围的表述。
-- **凸包合围法**：通过所有智能体构成的凸包对目标实现每一时刻严格意义的合围。其任务可细分为**基础合围**（直线合围、静止或匀速目标）与**复杂合围**（旋转编队、时变速度目标、多目标）。基础合围方面，Chen 提出包含吸引、排斥、旋转分量的协同目标合围协议，**无需预设合围半径**<sup>[3]</sup>；Kou 等将这一「无队形预设」的思想拓展至未知速度的移动目标，给出协同合围控制律<sup>[4]</sup>，并进一步研究双积分器集群、且区分是否需要速度测量的两种情形<sup>[5]</sup>；同一思路在欠驱动移动机器人上通过输出反馈线性化实现<sup>[6]</sup>；Hu 等则把无标签（label-free）合围推广到带刚性构型的二阶多智能体<sup>[7]</sup>。复杂合围方面，已有工作分别处理了多目标、时变速度目标、旋转编队与多智能体非一致性等问题<sup>[1]</sup>。近年的系统综述进一步把 UAV、USV、AUV 三类平台上的目标环绕算法按信息类型（距离、方位、相对位置）与控制目标归类<sup>[25]</sup>，说明这一方向已形成较完整的谱系。
+凸包合围法直接考察目标与智能体凸包的关系，研究对象从静止或匀速目标的基础合围，扩展至旋转编队、时变速度目标和多目标等复杂情形。Chen 提出由吸引、排斥和旋转分量构成、无需预设合围半径的协议<sup>[3]</sup>；Kou 等将无预设队形的思路推广至未知速度的移动目标<sup>[4]</sup>，并分别研究双积分器集群有无速度测量的情形<sup>[5]</sup>；相关方法还通过输出反馈线性化应用于欠驱动移动机器人<sup>[6]</sup>。Hu 等进一步研究带刚性构型的二阶多智能体无标签合围<sup>[7]</sup>。关于多目标、时变速度、旋转编队和非一致性的扩展已有积累<sup>[1]</sup>；面向 UAV、USV 与 AUV 的综述也按测量信息和控制目标梳理了相关算法<sup>[25]</sup>。
 
-**传感约束下的合围**是近年热点。由于传感器成本与使用环境限制，个体可能只能获取方位（bearing）约束信息，或仅部分个体可感知目标。已有工作分别采用持续激励输入驱动的分布式目标观测器 + 扰动稳定原理的顶层协同合围控制器，在时变拓扑下实现方位约束下的目标包围，并在室内无人艇集群与湖测平台完成验证<sup>[1]</sup>；也有基于方位信息与固定时间微分器的欠驱动无人艇合围结果<sup>[24]</sup>。在「有限信息 + 安全保证」这一更严格的组合下，已有自组织目标环绕方案尝试同时给出安全性证明<sup>[37]</sup>；基于可达性与不变性分析的早期工作为这类证明提供了工具<sup>[38]</sup>。
+**传感约束下的合围**是近年热点。由于传感器成本与使用环境限制，个体可能只能获取方位（bearing）约束信息，或仅部分个体可感知目标。已有工作分别采用持续激励输入驱动的分布式目标观测器 + 扰动稳定原理的顶层协同合围控制器，在时变拓扑下实现方位约束下的目标包围，并在室内无人艇集群与湖测平台完成验证<sup>[1]</sup>；也有基于方位信息与固定时间微分器的欠驱动无人艇合围结果<sup>[24]</sup>。在「有限信息 + 安全保证」这一更严格的组合下，已有自组织目标环绕方案尝试同时给出安全性证明<sup>[36]</sup>；基于可达性与不变性分析的早期工作为这类证明提供了工具<sup>[37]</sup>。
 
 #### 2.2.2 水面、水下与空中平台上的自组织合围
 
@@ -84,28 +81,25 @@
 
 #### 2.2.3 二阶系统合围：未知机动目标与扰动抑制
 
-近年的凸包合围研究主要在机器人动力学、目标机动模型、传感需求与扰动条件四个方面展开<sup>[32]</sup>：
+近年的凸包合围研究主要围绕机器人动力学、目标机动模型、传感需求与扰动条件展开<sup>[25]</sup>。针对未知时变机动目标，一类方法将目标机动建模为已知线性外系统，借助输出调节或内模原理处理<sup>[7][8]</sup>；另一类仅要求目标加速度有界或满足 Lipschitz 条件，采用微分器估计目标全状态<sup>[10]</sup>，或以滑模控制抑制未知有界加速度<sup>[11]</sup>。对于仅有位移测量、且只有部分个体感知目标的单积分器集群，含符号函数的控制器可以实现未知有界速度目标的合围<sup>[12]</sup>，但控制信号不连续，可能给执行器带来负担。
 
-- 面向**未知时变机动目标**：一类把目标机动视为已知线性外系统生成，采用输出调节/内模原理处理<sup>[7][8]</sup>；另一类仅假设目标加速度有界或满足 Lipschitz 条件，采用微分器估计目标绝对全状态<sup>[10]</sup>，或采用滑模控制抑制未知有界加速度<sup>[11]</sup>。单积分器集群在仅有位移测量、仅部分个体感知目标的场景下，可通过含符号函数的控制器实现未知有界速度目标的合围<sup>[12]</sup>，但其控制信号不连续，对执行器耐久性不利。
-- 面向**连通性保持**：已有工作把「一般目标 + 连通性保持 + 避碰」统一处理<sup>[13]</sup>，为「初始通信边不丢失」这一硬约束提供了可证明的设计范式。
-- 面向**非消失输入扰动**：这一实际挑战在已有合围设计中较少被处理。少数例外采用干扰观测器处理特定类型扰动，或采用衰减宽度边界层的滑模控制抑制有界扰动<sup>[11]</sup>，但后者在边界层收缩时可能诱发抖振，且需要个体相对目标与相对邻居的速度。
-- **可借用的方法工具**：连续 RISE 类控制为在仅有界性假设下实现渐近跟踪提供了成熟工具<sup>[46]</sup>；含不连续右端的闭环可用 Filippov 解框架保证适定性与解的整体存在性<sup>[47]</sup>；高阶完整/非完整个体的分布式编队结果则说明「同阶」假设在工程中本可放松<sup>[48]</sup>。这三类工具构成下文研究方案的直接支撑。
+安全约束方面，已有研究将一般目标合围、初始通信边保持和避碰统一纳入设计<sup>[13]</sup>。相比之下，非消失输入扰动得到的关注仍较少：现有方法或用扰动观测器处理特定类型的扰动，或用边界层逐渐收缩的滑模控制抑制有界扰动<sup>[11]</sup>，后者可能在收缩过程中产生抖振，且依赖相对速度信息。为处理这些问题，连续 RISE 控制<sup>[45]</sup>、Filippov 解框架<sup>[46]</sup>以及高阶完整与非完整个体的分布式编队方法<sup>[47]</sup>为本文提供了可借鉴的分析工具。
 
 #### 2.2.4 异构与混阶多智能体协同
 
 混阶/异构多智能体控制已获较多关注，但现有结果集中于**一致性**或**包含控制**，即要求个体状态趋于一致，或要求跟随者进入由领导者生成的凸包：包括异构合作—竞争网络的耦合群一致性<sup>[28]</sup>、异构 MIMO 非线性系统的自适应包含<sup>[29]</sup>、异构多智能体的饱和编队包含<sup>[30]</sup>，以及**混合阶次异构多智能体**的实用预设时间容错控制<sup>[31]</sup>。这些工作的目标函数（一致/包含）与「无个体位置分配条件下的目标凸包含」在数学结构上并不相同。
 
-合围方向上的异构结果仍很稀少：已有工作给出异构多智能体系统的协同目标跟踪—合围分层框架，并以预设时间分布式观测器估计未知目标运动<sup>[26]</sup>；也有面向异构 UAV/UGV 集群的动态事件触发目标合围，其前提是由有限时间分布式目标观测提供目标状态<sup>[27]</sup>。但两者均未处理「混合阶次 + 仅位移测量 + 未知时变机动 + 非消失扰动」的组合。本文已完成的混合阶次合围工作<sup>[32]</sup>正是针对这一组合：同构一阶、二阶结果为其特例，且控制信号连续。
+合围方向上的异构结果仍很稀少：已有工作给出异构多智能体系统的协同目标跟踪—合围分层框架，并以预设时间分布式观测器估计未知目标运动<sup>[26]</sup>；也有面向异构 UAV/UGV 集群的动态事件触发目标合围，其前提是由有限时间分布式目标观测提供目标状态<sup>[27]</sup>。但两者均未处理「混合阶次 + 仅位移测量 + 未知时变机动 + 非消失扰动」的组合。本文已完成的混合阶次合围工作（见第四部分）正是针对这一组合：同构一阶、二阶结果为其特例，且控制信号连续。
 
 #### 2.2.5 时间约束与性能约束
 
-- **有限时间/固定时间**：收敛时间依赖初值，或仅能给出与初值无关的上界。
-- **预设时间（prescribed-time）**：收敛时刻可由用户显式指定，通常借助时变缩放函数（如 $\sec^2(\pi t/2T)$ 型增益）或时间重标定把 $[0,T)$ 映射到 $[0,\infty)$。已有研究在 USV 编队跟踪中设计预设时间分布式状态观测器与预设时间滑模编队控制器，并考虑外界扰动与输入饱和<sup>[39]</sup>；在二阶多智能体网络上给出有向图下的预设时间编队跟踪<sup>[45]</sup>；在多目标协同包围跟踪中验证预设时间机制对收敛速度与跟踪精度的改善<sup>[40]</sup>。把预设时间与**运动/可视约束**结合的目标环绕—跟踪结果也已出现<sup>[41]</sup>。代价是增益在 $t\to T^-$ 时发散，要求执行器不饱和。
-- **预设性能（PPC）**：Bechlioulis 与 Rovithakis 提出在控制器设计之前用正定性能函数 $\rho(t)$ 显式规定误差的超调、收敛速率与稳态界，并通过 $\tanh/\operatorname{artanh}$ 类误差变换把时变约束化为无约束稳定性问题<sup>[43][44]</sup>。在目标环绕方向上，已有工作把 PPC 与量化通信结合并在无人艇上完成实验验证<sup>[42]</sup>，说明 PPC 与环绕类几何任务可以共存；但合围协议本身绝大多数仍只保证渐近包含，**瞬态行为由初值、增益与交互势场间接决定**，在要求「在指定时间尺度内、以指定最大误差完成合围」的任务中不够充分。
+有限时间收敛的时间一般依赖初值，固定时间方法则给出与初值无关的收敛时间上界。相比之下，预设时间（prescribed-time）方法试图由任务需求显式指定收敛时刻，常通过时变缩放函数（如 $\sec^2(\pi t/2T)$ 型增益）或时间重标定，将 $[0,T)$ 映射到 $[0,\infty)$。相关研究已涉及考虑扰动与输入饱和的 USV 预设时间编队跟踪<sup>[38]</sup>、有向图下二阶网络的编队跟踪<sup>[44]</sup>、多目标协同包围跟踪<sup>[39]</sup>，以及兼顾运动与可视约束的目标环绕—跟踪<sup>[40]</sup>。然而，若采用在 $t\to T^-$ 时发散的增益，就必须进一步分析执行器饱和对预设时刻可达性的影响。
+
+预设性能控制（PPC）则从另一角度规定过程质量。Bechlioulis 与 Rovithakis 以正定性能函数 $\rho(t)$ 预先限定误差的超调、收敛速率和稳态界，并通过 $\tanh/\operatorname{artanh}$ 类误差变换，将时变约束转化为稳定性分析问题<sup>[42][43]</sup>。PPC 已与量化通信结合并用于无人艇目标环绕的实验验证<sup>[41]</sup>，表明性能约束可用于此类几何任务。不过，现有合围协议大多着重于渐近包含，瞬态过程仍由初值、增益与交互势场间接决定，难以直接满足指定时间尺度和误差上界的任务要求。
 
 ### 2.3 研究现状评述与存在的问题
 
-综合 2.2，现有研究可归纳为下表（「库内」列为 okb 知识库中的文献编号，便于复核），并由此提炼出五个尚未解决的问题。
+综合上述研究，可从下表归纳已有方法的适用范围与局限（「库内」列为 okb 知识库中的文献编号，便于复核）。本文重点关注以下相互关联的问题。
 
 | 维度 | 已有典型结果 | 库内 | 主要局限 |
 | --- | --- | --- | --- |
@@ -114,138 +108,139 @@
 | 连通性与扰动 | Pan & Chen 2024；Jiang 等 2025 | [13][11] | 扰动限常值或外系统生成；观测器依赖目标绝对位置 |
 | 平台化自组织合围 | AUV / UAV / 四旋翼 / 非完整车等 2025–2026 结果 | [14]–[24] | 均为同构同阶；以渐近收敛为主；饱和与安全多为附加条件 |
 | 异构/混阶 | 混阶一致性、包含控制；异构跟踪—合围 | [26]–[31] | 目标函数不同（一致/包含 ≠ 合围）；或未覆盖混阶+位移+扰动组合 |
-| 方位受限 | 方位合围、方位包含、角度约束环绕 | [33]–[38][1] | 多依赖预设构型或刚性条件；PE 条件与实际拓扑脱节 |
-| 时间/性能约束 | 预设时间编队/环绕；PPC 与量化通信 | [39]–[45] | 预设时间合围与硬安全约束的相容性未解决；PPC 与 APF 硬约束冲突 |
+| 方位受限 | 方位合围、方位包含、角度约束环绕 | [32]–[37][1] | 多依赖预设构型或刚性条件；PE 条件与实际拓扑脱节 |
+| 时间/性能约束 | 预设时间编队/环绕；PPC 与量化通信 | [38]–[44] | 预设时间合围与硬安全约束的相容性未解决；PPC 与 APF 硬约束冲突 |
 
-**问题一：模型异构性。** 现有自组织合围结果基本锁定单一动力学阶次，单积分器与双积分器的误差动态与反馈结构本质不同；混合阶次层面的结果主要出现在一致性/包含控制<sup>[28]–[31]</sup>，异构合围则仅见跟踪—合围分层框架<sup>[26]</sup>与异构 UAV/UGV 合围<sup>[27]</sup>，且后者依赖有限时间分布式目标观测。**异构 Euler–Lagrange 集群的合围尚无系统结果**，而机械臂、水面船与水下航行器恰恰更宜用 EL 模型描述。
+首先是模型异构性。 现有自组织合围结果基本锁定单一动力学阶次，单积分器与双积分器的误差动态与反馈结构本质不同；混合阶次层面的结果主要出现在一致性/包含控制<sup>[28]–[31]</sup>，异构合围则仅见跟踪—合围分层框架<sup>[26]</sup>与异构 UAV/UGV 合围<sup>[27]</sup>，且后者依赖有限时间分布式目标观测。**异构 Euler–Lagrange 集群的合围尚无系统结果**，而机械臂、水面船与水下航行器恰恰更宜用 EL 模型描述。
 
-**问题二：时间约束性。** 已有合围以渐近收敛为主，收敛时刻由初值与增益间接决定。预设时间机制已在编队、环绕与包围跟踪中验证<sup>[39]–[41][45]</sup>，但把收敛时刻作为可设计参数时，时变增益的发散性与避碰/连通性这类**硬安全约束**是否相容，尚无结论。
+其次，时间约束尚未得到充分处理。 已有合围以渐近收敛为主，收敛时刻由初值与增益间接决定。预设时间机制已在编队、环绕与包围跟踪中验证<sup>[38]–[40][44]</sup>，但把收敛时刻作为可设计参数时，时变增益的发散性与避碰/连通性这类**硬安全约束**是否相容，尚无结论。
 
-**问题三：传感受限性。** 「仅位移测量」下的目标相对状态重构通常要求拓扑固定或与距离无关，而实际拓扑依赖于个体间距；「仅方位测量」下距离不可观测，需要额外激励、运动假设或角度约束<sup>[33]–[36]</sup>，且已有方位合围多依赖预设构型而非自组织机制。同时，人工势场类方法普遍需要相对速度或势场的时间导数，与「仅位置/位移测量」矛盾。
+传感受限同样影响合围方法的可实现性。 「仅位移测量」下的目标相对状态重构通常要求拓扑固定或与距离无关，而实际拓扑依赖于个体间距；「仅方位测量」下距离不可观测，需要额外激励、运动假设或角度约束<sup>[32]–[35]</sup>，且已有方位合围多依赖预设构型而非自组织机制。同时，人工势场类方法普遍需要相对速度或势场的时间导数，与「仅位置/位移测量」矛盾。
 
-**问题四：性能约束性。** 合围误差的瞬态性能缺少显式设计手段。PPC 已能与环绕任务结合<sup>[42]</sup>，但其误差包络与 APF 的安全排斥在结构上相互冲突（前者要求误差单调收缩，后者在边界附近施加无穷大排斥），如何使二者相容并保持势场的零和性（从而不破坏质心—凸包关系），是新的技术难点。
+在性能约束方面，合围误差的瞬态性能缺少显式设计手段。PPC 已能与环绕任务结合<sup>[41]</sup>，但其误差包络与 APF 的安全排斥在结构上相互冲突（前者要求误差单调收缩，后者在边界附近施加无穷大排斥），如何使二者相容并保持势场的零和性（从而不破坏质心—凸包关系），是新的技术难点。
 
-**问题五：验证不足。** 绝大多数合围工作仍停留于数值仿真，缺少真实平台的可靠性支撑<sup>[1]</sup>；已有的实物验证多以同构平台、理想动力学为前提。
+此外，实验验证仍显不足。 绝大多数合围工作仍停留于数值仿真，缺少真实平台的可靠性支撑<sup>[1]</sup>；已有的实物验证多以同构平台、理想动力学为前提。
 
 ### 2.4 主要参考文献
 
-> 说明：以下条目的卷期页均取自 okb 知识库元数据（尾注 `okb #id` 为库内编号，可直接在 okb 中检索核对）。[32] 为本课题组已投稿工作，尚未入库。
+> 说明：作者、题名、来源、年份与 DOI 均据 okb 知识库条目（尾注 `okb #id` 为库内编号）核对补全；okb 解析文本不含卷期页时，卷期页按 DOI 登记信息（Crossref）补入，仍未取得卷期页者标注「在线首发」；正式提交前按学院要求统一参考文献格式。
+>
+> 收录范围：不收录本人尚在投稿中的稿件，故 IEEE Trans. Robot. 在审的混合阶次集群合围手稿（R 类、投稿中）不列入本表；自研内容见第四部分。
 
 **（1）学位论文与中文文献**
 
-[1] 胡斌斌. 无人艇集群协同合围理论与应用研究[D]. 武汉: 华中科技大学, 2022. `okb #1897`
+[1] 胡斌斌. 无人艇集群协同合围理论与应用研究[D]. 武汉: 华中科技大学, 2022. DOI: 10.27157/d.cnki.ghzku.2022.002342. `okb #1897`
 
-[2] 寇立伟. 四旋翼水下航行器的轨迹跟踪和协同包围控制研究[D]. 杭州: 浙江大学, 2021. `okb #835`
+[2] 寇立伟. 四旋翼水下航行器的轨迹跟踪和协同包围控制研究[D]. 杭州: 浙江大学, 2021. DOI: 10.27461/d.cnki.gzjdx.2021.000210. `okb #835`
 
-[6] 寇立伟, 项基. 基于输出反馈线性化的多移动机器人目标包围控制[J]. 自动化学报, 2022, 48(5): 1285–1291. `okb #320`
+[6] 寇立伟, 项基. 基于输出反馈线性化的多移动机器人目标包围控制[J]. 自动化学报, 2022, 48(5): 1285–1291. DOI: 10.16383/j.aas.c200335. `okb #320`
 
-[40] 李先磊, 吴仁廷, 等. 无人艇编队预设时间多目标协同包围跟踪控制[J]. 中国舰船研究, 2025. `okb #284`
+[39] 李先磊,徐海祥,余文曌,等.无人艇编队预设时间多目标协同包围跟踪控制[J].中国舰船研究,2026,21(3):200-212.DOI:10.19693/j.issn.1673-3185.04567. `okb #284`
 
 **（2）自组织凸包合围基础**
 
-[3] Z. Chen. A cooperative target-fencing protocol of multiple vehicles[J]. Automatica, 2019, 107: 591–594. `okb #1688`
+[3] Z. Chen. A cooperative target-fencing protocol of multiple vehicles[J]. Automatica, 2019, 107: 591–594. DOI: 10.1016/j.automatica.2019.05.034. `okb #1688`
 
-[4] L. Kou, Z. Chen, J. Xiang. Cooperative fencing control of multiple vehicles for a moving target with an unknown velocity[J]. IEEE Trans. Autom. Control, 2022, 67(2): 1008–1015. `okb #2233`
+[4] L. Kou, Z. Chen, J. Xiang. Cooperative fencing control of multiple vehicles for a moving target with an unknown velocity[J]. IEEE Trans. Autom. Control, 2022, 67(2): 1008–1015. DOI: 10.1109/tac.2021.3075320. `okb #2233`
 
-[5] L. Kou, Y. Huang, Z. Chen, S. He, J. Xiang. Cooperative fencing control of multiple second-order vehicles for a moving target with and without velocity measurements[J]. Int. J. Robust Nonlinear Control, 2021, 31(10): 4602–4615. `okb #1111`
+[5] L. Kou, Y. Huang, Z. Chen, S. He, J. Xiang. Cooperative fencing control of multiple second-order vehicles for a moving target with and without velocity measurements[J]. Int. J. Robust Nonlinear Control, 2021, 31(10): 4602–4615. DOI: 10.1002/rnc.5493. `okb #1111`
 
-[7] B. Hu, H. Zhang, Y. Shi. Cooperative label-free moving target fencing for second-order multi-agent systems with rigid formation[J]. Automatica, 2023, 148: 110788. `okb #2278`
+[7] B.-B. Hu, H.-T. Zhang, Y. Shi. Cooperative label-free moving target fencing for second-order multi-agent systems with rigid formation[J]. Automatica, 2023, 148: 110788. DOI: 10.1016/j.automatica.2022.110788. `okb #2278`
 
 **（3）未知机动目标、连通性与扰动**
 
-[8] L. Wen, Z. Chen, W. Cheng, Z. Zhen. Cooperative fencing of second-order vehicles using relative position measurements for a target with time-varying velocity[J]. Commun. Nonlinear Sci. Numer. Simul., 2026, 161(3): 110182. `okb #703`
+[8] L. Wen, Z. Chen, W. Cheng, Z. Zhen. Cooperative fencing of second-order vehicles using relative position measurements for a target with time-varying velocity[J]. Commun. Nonlinear Sci. Numer. Simul., 2026, 161: 110182. DOI: 10.1016/j.cnsns.2026.110182. `okb #703`
 
-[9] S. Jiang, J. Zhao, P. Chi, Y. Wang. Distributed label-free fencing of second-order multi-agent systems for a moving target with an unknown time-varying acceleration[J]. IEEE Control Syst. Lett., 2025, 9: 38–43. `okb #773`
+[9] S. Jiang, J. Zhao, P. Chi, Y. Wang. Distributed label-free fencing of second-order multi-agent systems for a moving target with an unknown time-varying acceleration[J]. IEEE Control Syst. Lett., 2025, 9: 38–43. DOI: 10.1109/lcsys.2025.3551269. `okb #773`
 
-[10] S. Jiang, P. Chi, L. Yang, J. Zhao, Y. Wang. Plug-and-play distributed fencing of multi-agent systems for an uncooperative target without velocity measurements[J]. IEEE Trans. Autom. Sci. Eng., 2025, 22: 20098–20111. `okb #1857`
+[10] S. Jiang, P. Chi, L. Yang, J. Zhao, Y. Wang. Plug-and-play distributed fencing of multi-agent systems for an uncooperative target without velocity measurements[J]. IEEE Trans. Autom. Sci. Eng., 2025, 22: 20098–20111. DOI: 10.1109/TASE.2025.3596929. `okb #1857`
 
-[11] S. Jiang, et al. Adaptive distributed label-free fencing control of disturbed second-order multi-agent systems for a freely moving target[C]. ICRAS, 2025: 173–177. `okb #2806`
+[11] S. Jiang, J. Zhao, P. Chi, Y. Wang. Adaptive distributed label-free fencing control of disturbed second-order multi-agent systems for a freely moving target[C]//2025 9th International Conference on Robotics and Automation Sciences (ICRAS). Piscataway: IEEE, 2025: 173–177. DOI: 10.1109/icras65818.2025.11108800. `okb #2806`
 
-[12] C. Liu, Z. Chen, F. Chen, W. Yu, F. Zhang. Singleton-free fencing control of unknown maneuver target[J]. Int. J. Robust Nonlinear Control, 2026, 36(6): 3479–3487. `okb #2860`
+[12] C. Liu, Z. Chen, F. Chen, W. Yu, F. Zhang. Singleton-free fencing control of unknown maneuver target[J]. Int. J. Robust Nonlinear Control, 2026, 36(6): 3479–3487. DOI: 10.1002/rnc.70357. `okb #2860`
 
-[13] Z. Pan, B. M. Chen. Cooperative target fencing of multiple vehicles for a general target with connectivity preservation and collision avoidance[J]. J. Syst. Sci. Complex., 2024. `okb #563`（会议版：`okb #779`, IFAC-PapersOnLine, 2023）
+[13] Z. Pan, B. M. Chen. Cooperative target fencing of multiple vehicles for a general target with connectivity preservation and collision avoidance[J]. J. Syst. Sci. Complex., 2024, 37(1): 136–151. DOI: 10.1007/s11424-024-3428-1. `okb #563`（会议版：Z. Pan, B. M. Chen. Cooperative target fencing for a general target with connectivity preservation[C]//IFAC-PapersOnLine, 2023, 56(2): 2608–2613. DOI: 10.1016/j.ifacol.2023.10.1347. `okb #779`）
 
 **（4）水面/水下/空中平台上的自组织合围**
 
-[14] Y. Huang, L. Cui, L. Kou, Z. Chen, C. Chen, X. Hu. Self-organized fencing control of multi-AUV systems under limited sensing and nonuniform acoustic communication delays[J]. J. Mar. Sci. Eng., 2026. `okb #3994`
+[14] Y. Huang, L. Cui, L. Kou, Z. Chen, C. Chen, X. Hu. Self-organized fencing control of multi-AUV systems under limited sensing and nonuniform acoustic communication delays[J]. J. Mar. Sci. Eng., 2026, 14(15): 1440. DOI: 10.3390/jmse14151440. `okb #3994`
 
-[15] L. Kou, Y. Huang, S. He, B. Luo, Y. Dou, T. Huang. Cooperative fencing control for uncertain multiple nonholonomic vehicles with self-organized formation[J]. Nonlinear Dyn., 2026. `okb #3781`
+[15] L. Kou, Y. Huang, S. He, B. Luo, Y. Dou, T. Huang. Cooperative fencing control for uncertain multiple nonholonomic vehicles with self-organized formation[J]. Nonlinear Dyn., 2026, 114(18): 1182. DOI: 10.1007/s11071-026-13079-2. `okb #3781`
 
-[16] Self-organizing distributed target fencing of UAV swarm for an uncooperative target[J]. Aerosp. Sci. Technol., 2026. `okb #1760`（作者信息待补）
+[16] S. Jiang, P. Chi, L. Yang, Y. Liu, J. Zhao, Y. Wang. Self-organizing distributed target fencing of UAV swarm for an uncooperative target[J]. Aerosp. Sci. Technol., 2026, 176(B): 112130. DOI: 10.1016/j.ast.2026.112130. `okb #1760`
 
-[17] Y. Ke, C. Liu, J. He, F. Zhang. Self-organizing fencing formation control of quadrotor swarms under actuator saturation[J]. Aerosp. Sci. Technol., 2026, 169: 111385. `okb #1720`
+[17] Y. Ke, C. Liu, J. He, F. Zhang. Self-organizing fencing formation control of quadrotor swarms under actuator saturation[J]. Aerosp. Sci. Technol., 2026, 169: 111385. DOI: 10.1016/j.ast.2025.111385. `okb #1720`
 
-[18] L. Wen, Z. Zhen, T. Wan, Z. Hu, C. Yan. Distributed cooperative fencing scheme for UAV swarm based on self-organized behaviors[J]. Aerosp. Sci. Technol., 2023, 138: 108327. `okb #453`
+[18] L. Wen, Z. Zhen, T. Wan, Z. Hu, C. Yan. Distributed cooperative fencing scheme for UAV swarm based on self-organized behaviors[J]. Aerosp. Sci. Technol., 2023, 138: 108327. DOI: 10.1016/j.ast.2023.108327. `okb #453`
 
-[19] Distributed observer-based formation-fencing control for multi-autonomous aerial vehicles[J]. IEEE Trans. Veh. Technol., 2026. `okb #2846`（作者信息待补）
+[19] T. Jia, H. Yan, K. Rao, Y. Lv, L. Lv, Y. Zhang. Distributed observer-based formation-fencing control for multi-autonomous aerial vehicles[J]. IEEE Trans. Veh. Technol., 2026, 75(3): 3595–3607. DOI: 10.1109/tvt.2025.3607963. `okb #2846`
 
-[20] Distributed event-triggered control for UAV swarm target fencing with network connectivity preservation and collision avoidance[J]. Def. Technol., 2025. `okb #2827`（作者信息待补）
+[20] X. Yang, H. Yu, Y. Zhang, W. Yao. Distributed event-triggered control for UAV swarm target fencing with network connectivity preservation and collision avoidance[J]. Def. Technol., 2025, 50: 412–427. DOI: 10.1016/j.dt.2025.04.004. `okb #2827`
 
-[21] Cooperative target fencing safety control for multiple autonomous aerial vehicles via nonlinear model predictive control[J]. IEEE Trans. Control Netw. Syst., 2026. `okb #2165`（作者信息待补）
+[21] T. Jia, H. Yan, K. Rao, Y. Lv, Y. Zhang. Cooperative target fencing safety control for multiple autonomous aerial vehicles via nonlinear model predictive control[J]. IEEE Trans. Control Netw. Syst., 2026, 13(3): 1704–1714. DOI: 10.1109/tcns.2026.3698374. `okb #2165`
 
-[22] Plug-and-play distributed fencing of multi-vehicle systems for multiple uncooperative targets with dynamic radius[J]. IEEE Trans. Veh. Technol., 2026. `okb #3116`（作者信息待补）
+[22] S. Jiang, J. Zhao, L. Yang, P. Chi, Y. Wang. Plug-and-play distributed fencing of multi-vehicle systems for multiple uncooperative targets with dynamic radius[J]. IEEE Trans. Veh. Technol., 2026, 75(9): 19490–19505. DOI: 10.1109/tvt.2026.3693300. `okb #3116`
 
-[23] Cooperative moving-target fencing control of multi-mobile-manipulator vehicles with a dual-layer architecture[J]. Int. J. Robust Nonlinear Control, 2026. `okb #2964`（作者信息待补）
+[23] J. Shi, D. Xu, Y. Wang, J. Tang. Cooperative moving-target fencing control of multi-mobile-manipulator vehicles with a dual-layer architecture[J]. Int. J. Robust Nonlinear Control, 2026, 36(8): 4442–4460. DOI: 10.1002/rnc.70425. `okb #2964`
 
-[24] Y. Zheng, L. Zhang, J. Zhuang, Y. Cheng, W. Wang. Bearing-based moving target fencing control for multiple underactuated autonomous surface vehicles with fixed-time differentiators[J]. J. Field Robot., 2026, 43(3): 2206–2236. `okb #2854`
+[24] Y. Zheng, L. Zhang, J. Zhuang, Y. Cheng, W. Wang. Bearing-based moving target fencing control for multiple underactuated autonomous surface vehicles with fixed-time differentiators[J]. J. Field Robot., 2026, 43(3): 2206–2236. DOI: 10.1002/rob.70128. `okb #2854`
 
-[25] A survey on target encirclement algorithms with UAVs, USVs and AUVs[J]. Neurocomputing, 2026. `okb #7766`（作者信息待补）
+[25] W. Cai, J. Wang, M. Zhang, T. Zhang. A survey on target encirclement algorithms with UAVs, USVs and AUVs[J]. Neurocomputing, 2026, 672: 132687. DOI: 10.1016/j.neucom.2026.132687. `okb #7766`
 
 **（5）异构与混阶多智能体**
 
-[26] Cooperative target tracking-fencing control for heterogeneous MAS[J]. Syst. Control Lett., 2025. `okb #2974`（作者信息待补）
+[26] H. Yu, X. Yang, Y. Zhang, W. Yao. Cooperative target tracking-fencing control for heterogeneous MAS[J]. Syst. Control Lett., 2025, 205: 106262. DOI: 10.1016/j.sysconle.2025.106262. `okb #2974`
 
-[27] Dynamic event-triggered target encirclement control for heterogeneous UAV/UGV swarm based on finite-time distributed target observation[J]. IEEE Trans. Circuits Syst. I, 2026. `okb #3648`（作者信息待补）
+[27] S. Gong, H. Duan, L. You. Dynamic event-triggered target encirclement control for heterogeneous UAV/UGV swarm based on finite-time distributed target observation[J]. IEEE Trans. Circuits Syst. I, 2026, 73(8): 5701–5712. DOI: 10.1109/tcsi.2026.3682215. `okb #3648`
 
-[28] Couple-group consensus for cooperative-competitive heterogeneous multiagent systems: hybrid adaptive and pinning methods[J]. IEEE Trans. Syst. Man Cybern. Syst., 2021. `okb #2850`（作者信息待补）
+[28] L. Ji, T. Gao, X. Liao. Couple-group consensus for cooperative-competitive heterogeneous multiagent systems: hybrid adaptive and pinning methods[J]. IEEE Trans. Syst. Man Cybern. Syst., 2021, 51(9): 5367–5376. DOI: 10.1109/tsmc.2019.2951787. `okb #2850`
 
-[29] Adaptive containment control for heterogeneous MIMO nonlinear multiagent systems with unknown direction actuator faults[J]. IEEE Trans. Autom. Control, 2023. `okb #1738`（作者信息待补）
+[29] X. Guo, C. Wang, Z. Dong, Z. Ding. Adaptive containment control for heterogeneous MIMO nonlinear multiagent systems with unknown direction actuator faults[J]. IEEE Trans. Autom. Control, 2023, 68(9): 5783–5790. DOI: 10.1109/tac.2022.3228858. `okb #1738`
 
-[30] Saturated formation containment control for a heterogeneous multi-agent system with unknown perturbations[J]. Automatica, 2024. `okb #3319`（作者信息待补）
+[30] J. González-Sierra, M. Ramirez-Neria, J. Santiaguillo-Salinas, E. G. Hernandez-Martinez. Saturated formation containment control for a heterogeneous multi-agent system with unknown perturbations[J]. Automatica, 2024, 159: 111343. DOI: 10.1016/j.automatica.2023.111343. `okb #3319`
 
-[31] Y. Ma, K. Zhang, B. Jiang. Practical prescribed-time active fault-tolerant control for mixed-order heterogeneous multiagent systems: a fully actuated system approach[J]. Automatica, 2024. `okb #2847`
+[31] Y. Ma, K. Zhang, B. Jiang. Practical prescribed-time active fault-tolerant control for mixed-order heterogeneous multiagent systems: a fully actuated system approach[J]. Automatica, 2024, 166: 111721. DOI: 10.1016/j.automatica.2024.111721. `okb #2847`
 
-[32] C. Liu, Z. Chen, F. Chen, W. Yu, F. Zhang. Fencing control of an unknown maneuver target by mixed-order multi-robot systems[R]. 投稿中（IEEE Trans. Robot.）, 2026.（**未入库**，见第四部分）
 
 **（6）方位/受限信息下的合围**
 
-[33] Adaptive angle-constrained enclosing control for multirobot systems using bearing measurements[J]. IEEE Trans. Autom. Control, 2024. `okb #2312`（作者信息待补）
+[32] K. Lu, S.-L. Dai, X. Jin. Adaptive angle-constrained enclosing control for multirobot systems using bearing measurements[J]. IEEE Trans. Autom. Control, 2024, 69(2): 1324–1331. DOI: 10.1109/tac.2023.3303096. `okb #2312`
 
-[34] Bearing-only based enclosing control of nonholonomic MASs with a moving target of unknown velocity[J]. Asian J. Control, 2026. `okb #3889`（作者信息待补）
+[33] S. Ju, Y. Zhang, L. Dou, L. Fu. Bearing-only based enclosing control of nonholonomic MASs with a moving target of unknown velocity[J]. Asian J. Control, 2026（在线首发）. DOI: 10.1002/asjc.70232. `okb #3889`
 
-[35] Target localization and enclosing control for networked mobile agents with bearing measurements[J]. Automatica, 2020. `okb #2619`（作者信息待补）
+[34] L. Dou, C. Song, X. Wang, L. Liu, G. Feng. Target localization and enclosing control for networked mobile agents with bearing measurements[J]. Automatica, 2020, 118: 109022. DOI: 10.1016/j.automatica.2020.109022. `okb #2619`
 
-[36] M. Duan, Z. Yang, S. Zhu, C. Chen. Bearing-only containment control of multi-agent systems[J]. Int. J. Robust Nonlinear Control, 2023. `okb #2310`
+[35] M. Duan, Z. Yang, S. Zhu, C. Chen. Bearing-only containment control of multi-agent systems[J]. Int. J. Robust Nonlinear Control, 2023, 33(18): 11335–11350. DOI: 10.1002/rnc.6948. `okb #2310`
 
-[37] Self-organizing multiagent target enclosing under limited information and safety guarantees[J]. IEEE Trans. Aerosp. Electron. Syst., 2025. `okb #2604`（作者信息待补）
+[36] P. K. Ranjan, A. Sinha, Y. Cao. Self-organizing multiagent target enclosing under limited information and safety guarantees[J]. IEEE Trans. Aerosp. Electron. Syst., 2025, 61(1): 1066–1078. DOI: 10.1109/taes.2024.3452050. `okb #2604`
 
-[38] Distributed control of cooperative target enclosing based on reachability and invariance analysis[J]. Syst. Control Lett., 2010. `okb #2083`（作者信息待补）
+[37] Y. Lan, G. Yan, Z. Lin. Distributed control of cooperative target enclosing based on reachability and invariance analysis[J]. Syst. Control Lett., 2010, 59(7): 381–389. DOI: 10.1016/j.sysconle.2010.04.003. `okb #2083`
 
 **（7）时间约束与性能约束**
 
-[39] Distributed prescribed-time cooperative formation tracking control of networked unmanned surface vessels under directed graph[J]. Ocean Eng., 2024. `okb #2833`（作者信息待补）
+[38] B. Sui, J. Zhang, Z. Liu, J. Wei. Distributed prescribed-time cooperative formation tracking control of networked unmanned surface vessels under directed graph[J]. Ocean Eng., 2024, 305: 117993. DOI: 10.1016/j.oceaneng.2024.117993. `okb #2833`
 
-[41] Prescribed-time target enclosing and tracking with motion and visibility constraints[J]. IEEE Syst. J., 2025. `okb #2758`（作者信息待补）
+[40] J. Zheng, S. Zhao, X. Wang. Prescribed-time target enclosing and tracking with motion and visibility constraints[J]. IEEE Syst. J., 2025, 19(1): 224–233. DOI: 10.1109/jsyst.2024.3506560. `okb #2758`
 
-[42] Quantized communications in target enclosing of autonomous surface vehicles with prescribed performance control: theory and experiment[J]. IEEE Trans. Veh. Technol., 2025. `okb #7994`（作者信息待补）
+[41] H. Wang, Y. Peng, Y. Wang. Quantized communications in target enclosing of autonomous surface vehicles with prescribed performance control: theory and experiment[J]. IEEE Trans. Veh. Technol., 2025, 74(10): 15040–15049. DOI: 10.1109/tvt.2025.3568016. `okb #7994`
 
-[43] C. P. Bechlioulis, G. A. Rovithakis. Robust adaptive control of feedback linearizable MIMO nonlinear systems with prescribed performance[J]. IEEE Trans. Autom. Control, 2008, 53(9): 2090–2099. `okb #1682`
+[42] C. P. Bechlioulis, G. A. Rovithakis. Robust adaptive control of feedback linearizable MIMO nonlinear systems with prescribed performance[J]. IEEE Trans. Autom. Control, 2008, 53(9): 2090–2099. DOI: 10.1109/tac.2008.929402. `okb #1682`
 
-[44] C. P. Bechlioulis, G. A. Rovithakis. A low-complexity global approximation-free control scheme with prescribed performance for unknown pure feedback systems[J]. Automatica, 2014, 50(4): 1217–1226. `okb #6993`
+[43] C. P. Bechlioulis, G. A. Rovithakis. A low-complexity global approximation-free control scheme with prescribed performance for unknown pure feedback systems[J]. Automatica, 2014, 50(4): 1217–1226. DOI: 10.1016/j.automatica.2014.02.020. `okb #6993`
 
-[45] Prescribed-time formation tracking of second-order multi-agent networks with directed graphs[J]. Automatica, 2023. `okb #2836`（作者信息待补）
+[44] T.-F. Ding, M.-F. Ge, C. Xiong, Z.-W. Liu, G. Ling. Prescribed-time formation tracking of second-order multi-agent networks with directed graphs[J]. Automatica, 2023, 152: 110997. DOI: 10.1016/j.automatica.2023.110997. `okb #2836`
 
 **（8）数学工具与相关支撑**
 
-[46] B. Xian, D. M. Dawson, M. S. de Queiroz, J. Chen. A continuous asymptotic tracking control strategy for uncertain nonlinear systems[J]. IEEE Trans. Autom. Control, 2004, 49(7): 1206–1211. `okb #2572`
+[45] B. Xian, D. M. Dawson, M. S. de Queiroz, J. Chen. A continuous asymptotic tracking control strategy for uncertain nonlinear systems[J]. IEEE Trans. Autom. Control, 2004, 49(7): 1206–1211. DOI: 10.1109/tac.2004.831148. `okb #2572`
 
-[47] A. F. Filippov. Differential Equations with Discontinuous Righthand Sides[M]. Dordrecht: Kluwer, 1988. `okb #2675`
+[46] A. F. Filippov. Differential Equations with Discontinuous Righthand Sides[M]. Mathematics and Its Applications (Soviet Series). Dordrecht: Kluwer Academic Publishers, 1988. DOI: 10.1007/978-94-015-7793-9. `okb #2675`
 
-[48] K. Fathian, S. Safaoui, T. H. Summers, N. R. Gans. Robust distributed planar formation control for higher-order holonomic and nonholonomic agents[J]. IEEE Trans. Robot., 2021, 37(1): 185–205. `okb #3044`
+[47] K. Fathian, S. Safaoui, T. H. Summers, N. R. Gans. Robust distributed planar formation control for higher-order holonomic and nonholonomic agents[J]. IEEE Trans. Robot., 2021, 37(1): 185–205. DOI: 10.1109/tro.2020.3014022. `okb #3044`
 
-[49] Coordinated navigation control of cross-domain unmanned systems via guiding vector fields[J]. IEEE Trans. Control Syst. Technol., 2024. `okb #1946`（作者信息待补）
+[48] B.-B. Hu, H.-T. Zhang, B. Liu, J. Ding, Y. Xu, C. Luo, H. Cao. Coordinated navigation control of cross-domain unmanned systems via guiding vector fields[J]. IEEE Trans. Control Syst. Technol., 2024, 32(2): 550–563. DOI: 10.1109/tcst.2023.3323766. `okb #1946`
 
-> 待办：标「作者信息待补」的条目需从 okb 详情页补全作者与卷期页；正式提交前统一改为学院要求的参考文献格式（GB/T 7714）。
+> 待办：正式提交前，核对 [39] 的卷期页（okb 元数据年份记为 2025，与草案的 2026 年卷期存在差异；DOI 已于 2026-07 注册），并按学院要求统一为 GB/T 7714 格式。
 
 ---
 
@@ -255,13 +250,9 @@
 
 **总目标**：针对由不同动力学模型（单积分器、双积分器、异构 Euler–Lagrange）平台构成的无人集群，建立**自组织合围**的统一建模—估计—控制—验证框架，突破模型异构、时间约束、传感受限与性能约束四类难点，使「目标进入集群凸包」这一任务在**无预设队形、仅局部受限信息、可按任务时刻或性能包络设计**的条件下得到严格保证，并在真实集群平台上取得可量化的验证结果。
 
-**分目标**：
+具体而言，首先建立混合阶次集群的自组织合围模型和可解性条件，设计仅依赖位移测量的分布式有限时间估计器与连续控制律，论证凸包含、避碰、连通性保持及速度匹配能够同时成立。在此基础上研究预设时间自适应或滑模控制，使凸包含时刻成为可设计参数，同时满足避碰与工作区域约束。
 
-1. 建立混合阶次集群自组织合围的问题描述与可解性条件，给出仅位移测量下的分布式有限时间估计器与连续合围控制律，证明凸包含、避碰、连通性保持与速度匹配同时成立。
-2. 建立预设时间自适应/滑模合围控制方法，使凸包含时刻成为可设计参数，同时保持避碰与工作区域等硬约束不被违反。
-3. 建立基于角度（方位）信息的异构 Euler–Lagrange 集群合围方法，明确可观测性/持续激励条件与未知参数自适应机制。
-4. 建立预设性能约束下的异构 EL 集群合围方法，使合围误差的瞬态与稳态性能在控制设计阶段即可规定，并与势场安全约束相容。
-5. 在真实集群平台与半实物仿真环境中完成分层验证，形成可复现的实验流程与评价指标。
+随后，面向异构 Euler–Lagrange 集群研究基于角度（方位）信息的合围，明确可观测性、持续激励与未知参数自适应所需条件；进一步引入预设性能约束，在设计阶段规定合围误差的瞬态与稳态表现，并分析其与势场安全约束的相容性。最后，在真实集群平台和半实物仿真环境中分层验证上述方法，形成可复现的实验流程与评价指标。
 
 ### 2. 研究内容
 
@@ -271,67 +262,54 @@
 
 **合围指标**：目标到凸包的距离 $\mathrm{dist}(p_0, p) \triangleq \inf_{p^*\in\mathrm{co}(p)}\|p_0-p^*\|$ 渐近趋于零；同时满足个体间安全距离、初始通信边不丢失、个体速度与目标速度渐近匹配。
 
-**研究要点**：
+研究从异构误差动态的统一降维表示入手，利用相对位移关系和初始拓扑 $\mathcal{G}(0)$ 构造统一的估计误差系统，使单、双积分器的估计器在误差坐标下具有相同形式。在仅能测量位移的条件下，分布式有限时间估计器依据初始拓扑重构个体相对目标的位移与速度；控制拓扑虽随距离变化，但需保证 $\mathcal{G}(0)\subseteq\mathcal{G}(t)$，使估计所需的初始边始终有效。
 
-- 建立异构误差动态的**统一降维表示**：借助位移关系与初始拓扑 $\mathcal{G}(0)$ 构造统一估计误差系统，使单/双积分器的估计器在数学上归并为同一形式。
-- 设计**分布式有限时间估计器**，在仅位移测量、初始拓扑固定（而控制拓扑随时变并保持 $\mathcal{G}(0)\subseteq\mathcal{G}(t)$）的条件下重构每个个体相对目标的位移与速度。
-- 设计**积分型人工势场（iAPF）**，在不对势场项求导的前提下同时保证个体避碰与连通性保持，从而彻底避免相对速度测量。
-- 设计**连续（RISE 型）合围控制律**，以阶梯式证明（局部有界性 → 安全与连通性 → 有限时间估计收敛 → 渐近合围）处理非光滑右端与拓扑依赖的耦合。
+控制设计采用积分型人工势场（iAPF）兼顾避碰和连通性保持，不必对势场项求导，因而不需要相对速度测量。在此基础上构造连续的 RISE 型合围控制律，并按局部有界性、安全与连通性、估计器有限时间收敛、渐近合围的顺序分析闭环，处理非光滑右端与距离依赖拓扑之间的耦合。
 
 #### 内容二：混合阶次系统的预设时间自组织合围问题
 
 **问题**：在内容一的基础上引入时间约束，要求目标在**用户指定的有限时刻 $T$** 之后保持在集群凸包内部，并显式处理异构平台的工作区域约束（如 UAV 位于水面以上空域、USV 位于水面、UUV 位于水面以下），合围判据取水平投影意义下的凸包包含。
 
-**研究要点**：
+研究拟利用时变增益或时间重标定，将 $[0,T)$ 映射到 $[0,\infty)$，对合围误差进行时变缩放，使凸包含时刻可以预先设定。针对增益在 $t\to T^-$ 时可能发散的问题，需要结合执行器饱和给出可达性条件。预设时间分布式目标估计器应在 $T$ 之前完成相对状态重构，并为后续控制收敛预留足够时间。
 
-- 构造**合围误差的时变缩放**：把 $[0,T)$ 通过时变增益或时间重标定映射到 $[0,\infty)$，使凸包含时刻精确可设；分析增益在 $t\to T^-$ 时的发散性与执行器饱和的关系，给出可达性条件。
-- 设计**预设时间分布式目标估计器**，在 $T$ 之前完成对目标相对状态的精确重构，并论证「估计收敛时刻 + 控制收敛时刻」的可加性/可预留性。
-- 设计**障碍型人工势场**以同时承担同类平台避碰与跨域工作区域保持，证明其满足**投影合力平衡（零和）性质**，从而不改变集群的水平投影合围中心，使基于质心关系的凸包分析成立。
-- 建立「预设时间滑模到达 + 投影凸包含维持」的两阶段稳定性证明。
+为兼顾同类平台避碰与跨域工作区域保持，拟设计障碍型人工势场并检验其投影合力平衡（零和）性质，避免局部约束项改变水平投影的合围中心。在此基础上，分别论证预设时间滑模到达与到达后的投影凸包含维持。
 
 #### 内容三：基于角度信息的异构 EL 集群合围问题
 
 **问题**：个体为异构 Euler–Lagrange 系统
 $M_i(q_i)\ddot q_i + C_i(q_i,\dot q_i)\dot q_i + g_i(q_i) = \tau_i$，各平台惯量、科氏项与重力/浮力项未知且互异，未知参数可线性化。个体与目标之间**仅能获得方位（角度）约束信息**（可先研究混合信息：与目标仅方位、与邻居相对距离），速度不可测。
 
-**研究要点**：
+首先需要给出方位刚性或可观测性判据，以及持续激励（PE）型运动条件，说明目标相对位置何时可以从分布式方位信息中重构，并辨析纯方位测量的退化情形。随后设计含 PE 输入机制的分布式目标观测器，与内容一的位移型估计器对照，明确测量信息、可观测性条件和收敛结论之间的关系。
 
-- 刻画**方位信息的可观测性条件**：给出方位刚性/可观测性判据与持续激励（PE）型运动条件，明确在何种激励下目标相对位置可被分布式重构；讨论纯方位情形下的相容性与退化情形。
-- 设计**基于方位测量的分布式目标观测器**（含 PE 输入机制），并与内容一的位移型估计器对照，形成「信息—可观测性—收敛性」对应表。
-- 设计**异构 EL 自适应 + 鲁棒合围控制律**：以回归矩阵线性化未知参数、以投影算子保证参数有界，以鲁棒项抑制未知有界扰动；避免对势场项求导，从而不引入相对速度。
-- 研究**避免过度依赖同一人工势场**的替代机制（如基于方位约束的安全集构造、约束型控制障碍函数），以回应「势场同质化、创新性不足」的问题。
+对于异构 EL 系统，拟通过回归矩阵处理未知参数，以投影算子约束参数估计，并利用鲁棒项抑制未知有界扰动；控制律尽量避免对势场项求导，以免重新引入相对速度测量。此外，还将探索基于方位约束的安全集或控制障碍函数等替代机制，降低各项研究对同一种人工势场结构的依赖。
 
 #### 内容四：带有性能约束的异构 EL 系统合围问题
 
 **问题**：在内容三基础上，要求合围误差（质心—目标误差或滤波后的个体误差）在整个时间轴上落在预设性能包络 $\|\tilde p(t)\| < \rho(t)$ 内，从而显式规定超调、收敛速率与稳态精度；同时不得破坏由人工势场提供的硬避碰约束。
 
-**研究要点**：
+控制设计将比较两条路线：一是在集群质心层面直接施加 PPC，同时叠加零和的局部避碰与连通保持项；二是对经人工势场（APF）滤波的个体误差施加 PPC，利用滤波器的零和性质将个体性能界传递为质心性能界，并避免对排斥势场求导。两条路线都必须分析性能包络收缩速率与势场排斥强度的关系，给出兼顾性能与安全的增益及包络设计条件；若常规误差变换难以适用，则考虑障碍 Lyapunov 函数。
 
-- **两条技术路线的比较与优选**：(i) 对集群质心直接施加 PPC，并叠加零和的局部避碰/保持项；(ii) 采用**APF 滤波的个体误差**结构——每个个体跟踪经滤波处理的目标相对误差，利用滤波器的零和性质把个体 PPC 保证「上传」为质心 PPC 界，从而**避免对排斥势场求导**。
-- **PPC 与 APF 的相容性**：分析性能包络收缩速率与势场排斥强度之间的相互约束，给出保证二者可同时满足的增益/包络设计条件；必要时引入障碍 Lyapunov 函数替代误差变换。
-- **未知加速度与扰动的一体化处理**：把目标加速度与个体扰动合并为未知有界集总不确定性，用自适应鲁棒项补偿，从而**去掉目标加速度前馈需求**。
-- 推广至**预设时间 PPC**：把性能函数改为有限时间到达型，使误差在指定时刻进入并保持在包络内。
+目标加速度与个体扰动将作为未知有界的集总不确定性，通过自适应鲁棒项补偿，以减少对目标加速度前馈的依赖。进一步考虑有限时间到达型性能函数，研究误差在指定时刻进入并保持在包络内的预设时间 PPC 方法。
 
 #### 内容五（验证）：异构集群合围的实验验证
 
-- **地面集群平台**：以 Sphero BOLT 球形机器人为执行体，单目俯视相机 + 多目标跟踪（SORT）获取位姿，树莓派类计算节点运行控制，多进程（视觉/主控/机器人接口）并发架构；通过「单积分接口：直接下发速度指令」与「双积分接口：在每个控制周期把 $u_i$ 积分后作为速度指令」两种方式在软件层复现混合阶次动力学与分布式信息模式。
-- **水面/跨域平台**：依托课题组无人艇集群平台开展水面自组织合围验证；跨域（UAV–USV–UUV）工作区域约束在**半实物仿真**中验证，条件允许时开展湖试。
-- **EL 平台**：以多机械臂/多移动操作平台验证异构 EL 合围控制律，评估未知参数自适应与方位观测器的实际收敛性。
-- **评价指标**：目标—凸包距离、质心—目标距离、最小个体间距（安全裕度）、初始通信边最大间距（连通裕度）、估计误差收敛时间、速度匹配误差、控制量连续性（饱和与抖振指标）、预设时刻/性能包络的满足率。
+地面实验以 Sphero BOLT 球形机器人为执行体，通过单目俯视相机和多目标跟踪（SORT）获取位姿，由树莓派类计算节点运行控制。视觉、主控与机器人接口采用多进程并发架构：单积分器接口直接下发速度指令，双积分器接口则在每个控制周期将 $u_i$ 积分后作为速度指令，从而在软件层复现混合阶次动力学与分布式信息模式。
+
+水面实验拟依托课题组无人艇集群平台开展；UAV–USV–UUV 跨域工作区域约束先在半实物仿真中验证，条件允许时再开展湖试。异构 EL 控制律拟在多机械臂或多移动操作平台上验证，考察未知参数自适应与方位观测器的实际收敛表现。各类实验统一记录目标—凸包距离、质心—目标距离、个体间安全裕度、初始通信边的连通裕度、估计误差收敛时间、速度匹配误差、控制量连续性及预设时刻或性能包络的满足情况。
 
 ### 3. 拟解决的关键问题
 
-1. **异构误差动态的统一刻画与凸包包含的严格判别。** 单积分器与双积分器的误差阶次不同，需要构造加权/降维的复合误差与不变的「质心—凸包」关系，才能在无个体位置分配的条件下严格证明目标落入凸包。这是全篇的理论基础。
-2. **仅受限测量下的「估计—控制」可分离性与拓扑一致性。** 控制拓扑依赖个体间距且必须保持初始边，而估计器又依赖这些边上的信息交换，二者互为前提；需通过「先局部有界与安全、后有限时间收敛」的阶梯式论证解除循环依赖，并说明该论证在方位受限（内容三）时如何改造。
-3. **预设时间/预设性能约束与硬安全约束的相容性。** 时变增益与性能包络的强制收缩会与势场排斥、安全距离、工作区域约束直接冲突，需要给出显式的相容性条件（增益上界、包络下界、执行器可达性），否则「预设时刻」将只是形式上的可设。
-4. **方位信息下的可观测性与激励设计。** 纯方位测量下距离不可观测，需明确持续激励条件或引入可实现的运动激励机制，并证明激励与避碰、连通性、合围任务之间不矛盾。
-5. **异构平台上的混合阶次等效实现与分布式信息模式的物理复现。** 物理执行器不是理想积分器，需论证软件层等效的合理性与局限，并设计能体现性能差异的定量指标。
+理论上的首要问题是如何统一刻画单、双积分器阶次不同的误差动态，并在不预先分配个体位置的条件下，借助复合误差和质心—凸包关系严格判别目标的凸包含。与此相伴的是受限测量条件下的估计—控制耦合：估计器依赖初始通信边，控制拓扑又取决于个体间距，因此需要先证明局部有界性、安全性及初始边保持，再论证估计器有限时间收敛，避免以尚待证明的连通性作为前提。推广到方位受限测量时，还需重新检验这一论证链条。
+
+时间和性能约束进一步带来可行性问题。时变增益和性能包络的收缩可能与势场排斥、安全距离及跨域工作区域约束发生冲突，因此必须给出关于增益、包络和执行器能力的相容性条件。对于纯方位测量，还需明确距离不可直接观测时的持续激励条件，设计可实现的运动激励，并检验其是否与避碰、连通性和合围目标相容。
+
+实验层面，物理执行器并非理想积分器，混合阶次和分布式信息模式的复现主要发生在软件接口层。需要界定这一等效实现的适用范围和局限，并用定量指标检验模型差异对合围性能的影响。
 
 ### 4. 拟采取的研究方法、技术路线、实验方案及可行性研究
 
 #### 4.1 研究方案（技术路线）
 
-总体采用「**统一建模 → 分布式估计 → 约束相容的控制设计 → 非光滑/多时间尺度稳定性分析 → 数值仿真 → 平台实验**」的五层递进路线，四项研究内容沿「模型异构 → 时间约束 → 信息约束 → 性能约束」逐步加难，后一项继承前一项的模型与工具：
+总体采用「**统一建模 → 分布式估计 → 约束相容的控制设计 → 非光滑/多时间尺度稳定性分析 → 数值仿真 → 平台实验**」的递进路线。四项研究内容依次引入模型异构、时间约束、信息约束与性能约束，并在前一项的模型和工具基础上展开：
 
 ```
                     ┌──────────────────────────────────────────┐
@@ -370,29 +348,27 @@ $M_i(q_i)\ddot q_i + C_i(q_i,\dot q_i)\dot q_i + g_i(q_i) = \tau_i$，各平台�
         └───────────────────────────┘   └───────────────────────────┘
 ```
 
-**（1）内容一的技术方案。**
+**内容一的技术方案。** 首先建立混合阶次集群、未知机动目标与异构输入扰动的假设体系：扰动二阶连续可微且各阶导数有界，目标四阶连续可微且其速度、加速度及更高阶导数有界；据此将合围、安全、连通和速度匹配写成可检验的数学条件。基于初始拓扑构造统一估计误差系统，并采用二阶滑模（super-twisting 类）结构实现有限时间收敛。对单积分器引入辅助估计状态，使其与双积分器归并到同一误差系统，再给出相应的增益条件。
 
-- *建模*：给出混合阶次集群、未知机动目标、异构输入扰动的假设体系（扰动二阶连续可微且各阶导数有界；目标四阶连续可微、速度/加速度/加加速度/加加加速度有界），并把四条任务指标写成可验证的极限不等式。
-- *估计*：基于初始拓扑构造统一估计误差系统，采用二阶滑模（super-twisting 类）结构实现有限时间收敛；对单积分器引入辅助估计状态，使其与双积分器情形归并为同一误差系统，得到加严格化的增益条件。
-- *控制*：以「积分形式」定义势场（$\dot\Phi_i = k_1 p_{i0} - \phi_i$），从而在控制律中只出现势场本身而非其导数；对单/双积分器分别取不同的复合误差（前者为位移+势场，后者为速度+位移+势场）；外环采用连续 RISE 律，符号函数仅出现在积分号内，保证控制连续。
-- *分析*：以 Filippov 解定义非光滑闭环解，先证有限区间有界性与 $\mathcal{G}(0)\subseteq\mathcal{G}(t)$（构造成对 Lyapunov/势函数界），再证估计有限时间收敛，最后用 RISE 引理的多维推广证渐近合围、速度匹配。
-- *验证*：混合阶次五机器人 + 未知时变目标 + 异构正弦扰动场景；与最新不连续单积分器合围算法作对比（同初值、同目标、同扰动、同积分器），对比轨迹与**控制信号连续性**。
+控制器以积分动态 $\dot\Phi_i = k_1 p_{i0} - \phi_i$ 构造势场变量，避免在控制律中对势场项求导。单、双积分器分别采用由位移与势场、速度与位移及势场组成的复合误差，外环使用符号函数仅出现在积分项中的连续 RISE 律。分析时以 Filippov 解处理非光滑闭环，依次证明有限区间有界性、$\mathcal{G}(0)\subseteq\mathcal{G}(t)$、估计器有限时间收敛及渐近合围与速度匹配。最后在五机器人混合阶次、未知时变目标和异构正弦扰动的场景中，与不连续单积分器合围算法按相同初值、目标及扰动条件对比轨迹和控制信号连续性。
 
-**（2）内容二的技术方案。** 在内容一的框架上引入时变增益/时间重标定；以水平投影凸包包含替代三维凸包包含；构造同时承担「同类避碰 + 跨域工作区域保持」的障碍型势场并证明其投影零和性质；以两阶段（到达阶段 + 维持阶段）证明处理预设时刻的可行性；用目标突然下潜等工况考察鲁棒性。
+**内容二的技术方案。** 在内容一的框架上引入时变增益或时间重标定，并以水平投影意义下的凸包包含作为跨域合围判据。障碍型势场同时用于同类平台避碰和跨域工作区域保持，其投影零和性质需要专门证明。稳定性分析区分预设时刻前的到达阶段与之后的维持阶段，并通过目标突然下潜等工况考察鲁棒性。
 
-**（3）内容三的技术方案。** 先做**混合信息**版本（与目标仅方位、与邻居相对距离）以降低难度，再推进至纯方位；以方位刚性/可观测性判据与 PE 条件刻画可重构性；采用回归矩阵线性化 + 投影自适应 + 鲁棒补偿处理异构 EL 未知参数与有界扰动；探索以约束型安全集/CBF 替代同质人工势场。
+**内容三的技术方案。** 研究先从与目标仅有方位信息、与邻居仍可测相对距离的混合信息情形入手，再讨论纯方位情形。以方位刚性、可观测性判据及 PE 条件分析状态重构的可能性；对异构 EL 系统，结合回归矩阵、投影自适应和鲁棒补偿处理未知参数与有界扰动，并探索以约束型安全集或控制障碍函数（CBF）替代人工势场的条件。
 
-**（4）内容四的技术方案。** 并行验证两条路线（质心级 PPC、APF 滤波的个体级 PPC），以「滤波器零和性→质心性能界」的引理作为桥梁；给出包络收缩速率与排斥强度的相容性条件；把目标加速度与扰动合并为集总不确定性做自适应鲁棒补偿；进一步构造有限时间到达型性能函数实现预设时间 PPC。
+**内容四的技术方案。** 并行考察质心级 PPC 与 APF 滤波的个体级 PPC，以滤波器零和性建立个体性能界向质心性能界传递的引理，并推导包络收缩速率与排斥强度的相容性条件。目标加速度与扰动作为集总不确定性，由自适应鲁棒项补偿；在此基础上研究有限时间到达型性能函数及预设时间 PPC。
 
-**（5）实验方案。** ① 平台：Sphero BOLT × 6 + 俯视相机 + 树莓派 5 + 无线路由；标定使 $1$ px ≈ 5 mm，安全距离与通信距离按场地尺度等比缩放。② 软件：三进程并发（视觉/主控/机器人接口），主控在本地模拟分布式信息模式，按个体类型分别下发速度指令或积分后的速度指令；控制周期按帧同步。③ 场景：静止目标、匀速目标、时变机动目标、目标突然变向/下潜（半实物）；对比同构与异构两种配置。④ 指标：按「内容五」给出的指标清单逐项量化（含安全裕度与连通裕度）。⑤ 可复现性：记录完整日志、参数表与视频，代码与数据结构化归档。
+**实验方案。** 地面平台拟采用 6 台 Sphero BOLT、俯视相机、树莓派 5 和无线路由；相机标定后的位置分辨率约为 $1$ px ≈ 5 mm，安全与通信距离按场地尺度设置。软件沿用视觉、主控和机器人接口三进程架构，由主控在本地模拟分布式信息模式，按个体类型下发速度指令或积分后的速度指令，控制周期与图像帧同步。
+
+实验将设置静止、匀速及未知时变机动目标，并在半实物环境中加入突然变向或下潜的工况，对比同构与异构配置。评价按内容五所述指标进行，尤其记录安全裕度和连通裕度；完整日志、参数表、视频及代码将结构化归档，以支持结果复现。
 
 #### 4.2 可行性分析
 
-**（1）理论可行性。** 四个方向均已具备成熟的数学工具与初步推导：内容一的方法论（RISE + iAPF + 二阶滑模估计器 + Filippov 解）已完成闭环证明与仿真/实验；内容二已有跨域预设时间合围的完整草稿（含渐近与预设时间两套控制律及稳定性证明）；内容四已建立 PPC 的三套设计方案（质心级、APF 滤波的个体级、自适应未知加速度变体）；内容三虽有难度，但其关键组件（EL 自适应/鲁棒控制、仅位置测量的动态滤波器、方位可观测性）均有可直接迁移的既有工作。
+从理论准备看，四个方向均已具备成熟的数学工具与初步推导：内容一的方法论（RISE + iAPF + 二阶滑模估计器 + Filippov 解）已完成闭环证明与仿真/实验；内容二已有跨域预设时间合围的完整草稿（含渐近与预设时间两套控制律及稳定性证明）；内容四已建立 PPC 的三套设计方案（质心级、APF 滤波的个体级、自适应未知加速度变体）；内容三虽有难度，但其关键组件（EL 自适应/鲁棒控制、仅位置测量的动态滤波器、方位可观测性）均有可直接迁移的既有工作。
 
-**（2）前期基础可行性。** 已完成混合阶次合围的完整论文（含定理、两个引理及其证明、仿真对比与实物实验），并已在真实集群平台上跑通「视觉—估计—控制—执行」全链路，说明技术路线与实验条件均已具备（详见第四部分）。
+前期工作也为后续研究提供了基础。 已完成混合阶次合围的完整论文（含定理、两个引理及其证明、仿真对比与实物实验），并已在真实集群平台上跑通「视觉—估计—控制—执行」全链路，说明技术路线与实验条件均已具备（详见第四部分）。
 
-**（3）平台与条件可行性。** 地面集群平台（BOLT + 相机 + 树莓派）已稳定运行；课题组具备无人艇集群室内与湖上实验条件；跨域工作区域约束可通过半实物仿真在较低成本下验证；数值仿真与符号推导环境（MATLAB、Python/uv 隔离环境）已就绪。
+实验条件方面，地面集群平台（BOLT + 相机 + 树莓派）已稳定运行；课题组具备无人艇集群室内与湖上实验条件；跨域工作区域约束可通过半实物仿真在较低成本下验证；数值仿真与符号推导环境（MATLAB、Python/uv 隔离环境）已就绪。
 
 **（4）风险与对策。**
 
@@ -420,10 +396,7 @@ $M_i(q_i)\ddot q_i + C_i(q_i,\dot q_i)\dot q_i + g_i(q_i) = \tau_i$，各平台�
 
 #### 5.2 预期研究成果
 
-1. **学术论文 4–6 篇**，目标期刊/会议：IEEE Trans. Automatic Control、Automatica、IEEE Trans. Robotics、IEEE Trans. Automatic Science and Engineering、Int. J. Robust Nonlinear Control、《自动化学报》等。
-2. **理论成果**：混合阶次自组织合围的完整可解性条件与证明；预设时间合围与硬安全约束的相容性判据；方位受限下的可观测性—收敛性对应关系；PPC 与 APF 相容化设计条件。
-3. **实验成果**：一套可复现的异构集群合围实验平台与软硬件架构、标准化的合围评价指标体系与数据集。
-4. **学位论文**一部。
+预期形成 4–6 篇学术论文，拟向 IEEE Trans. Automatic Control、Automatica、IEEE Trans. Robotics、IEEE Trans. Automatic Science and Engineering、Int. J. Robust Nonlinear Control、《自动化学报》等期刊投稿。理论方面，形成混合阶次自组织合围的可解性条件与证明、预设时间合围与硬安全约束的相容性判据、方位受限测量下可观测性与收敛性的对应关系，以及 PPC 与 APF 的相容化设计条件。实验方面，形成可复现的异构集群合围平台、软硬件架构、评价指标体系和数据集，最终完成博士学位论文。
 
 ---
 
@@ -437,48 +410,37 @@ $M_i(q_i)\ddot q_i + C_i(q_i,\dot q_i)\dot q_i + g_i(q_i) = \tau_i$，各平台�
 
 **信息约束**（本工作的关键设定）：每个机器人只能测量与邻居的相对位移 $p_{ij}$；**只有领导者**能额外测量与目标的相对位移 $p_{i0}$；**既不假设绝对位置可测，也不假设速度可测**。通信拓扑为距离依赖的时变无向图（只有间距小于通信范围才存在边）。
 
-**任务指标**（四项同时成立）：
-
-- **P1 凸包合围**：目标到机器人凸包的距离渐近趋于零；
-- **P2 避碰**：任意两个机器人间距恒大于安全距离；
-- **P3 连通性保持**：初始通信拓扑的每条边在整个过程中始终存在；
-- **P4 速度匹配**：每个机器人的速度渐近等于目标速度。
+任务要求四项指标同时成立：目标到机器人凸包的距离渐近趋于零（P1，凸包合围）；任意两个机器人之间始终保持安全距离（P2，避碰）；初始通信拓扑中的每条边始终有效（P3，连通性保持）；各机器人速度渐近匹配目标速度（P4，速度匹配）。
 
 ### 2. 关键难点与本文思路
 
-已有合围结果的主要缺口可归纳为四点，本工作逐一回应：
+已有合围方法难以直接处理单、双积分器并存的情形，因为两类个体的误差动态与反馈结构不同。本工作在估计器中为单积分器引入辅助状态，将两种阶次归并到同一误差系统；控制器则分别构造适合两类个体的复合误差，使其纳入统一的 RISE 分析框架。
 
-1. **模型异构**：单/双积分器的误差动态与反馈结构本质不同，无法套用同一反馈形式。→ 分别在估计器与控制器层面构造**可归并的结构**：估计器层面通过引入辅助估计状态把两种阶次统一为同一误差系统；控制器层面为两类机器人取**不同形式的复合误差**，使单/双积分器在同一条 RISE 律下闭合。
-2. **未知机动目标 + 异构扰动**：既不能依赖外系统模型，也不能用微分器直接测目标全状态。→ 采用**连续（RISE）控制**，使符号函数只出现在积分号内，从而同时吸收目标未知机动与扰动，且输出**连续控制信号**（避免已有不连续方案的执行器损耗与抖振）。
-3. **仅位移测量**：常规人工势场法需要对势场项求导 $\dot\phi_i$，从而隐含需要相对速度测量。→ 提出**积分型人工势场（iAPF）**：势场由积分动态 $\dot\Phi_i = k_1 p_{i0} - \phi_i$ 生成，控制律中只出现 $\Phi_i$ 与 $\phi_i$ 本身，**无需对势场求导**。
-4. **拓扑依赖距离且需保持连通**：已有估计器多假设拓扑固定且与个体间距无关。→ 估计器运行在**初始拓扑** $\mathcal{G}(0)$ 上，控制器运行在时变拓扑 $\mathcal{G}(t)$ 上并保证 $\mathcal{G}(0)\subseteq\mathcal{G}(t)$，从而估计器所用到的每条边始终有效。
+对于未知机动目标和异构扰动，方法不依赖特定外系统模型，而将符号函数置于积分项中，以连续控制输入抑制未知项。仅位移测量还意味着常规人工势场的导数 $\dot\phi_i$ 难以直接获取，因此采用积分型人工势场（iAPF），由 $\dot\Phi_i = k_1 p_{i0} - \phi_i$ 生成控制所需变量，避免相对速度测量。最后，估计器使用初始拓扑 $\mathcal{G}(0)$，控制器使用距离依赖的时变拓扑 $\mathcal{G}(t)$，并通过证明 $\mathcal{G}(0)\subseteq\mathcal{G}(t)$ 保证估计所需的通信边始终有效。
 
 ### 3. 主要算法
 
-工作包含四个相互耦合的模块：
+算法由分布式估计器、积分型人工势场和连续控制律构成，闭环性质通过相应的稳定性分析加以证明。
 
-**（1）分布式有限时间估计器。** 令 $\hat p_{i0}$、$\hat v_{i0}$ 为相对位移与相对速度的估计，定义基于初始拓扑的耦合残差
+**分布式有限时间估计器。** 令 $\hat p_{i0}$、$\hat v_{i0}$ 为相对位移与相对速度的估计，定义基于初始拓扑的耦合残差
 $$\xi_i = \sum_{j\in\mathcal{N}_i(0)} a_{ij}(0)(\hat p_{i0}-\hat p_{j0}-p_{ij}) + b_i(\hat p_{i0}-p_{i0}),$$
 其中 $b_i>0$ 表示该机器人为领导者。估计器采用二阶滑模（super-twisting 型）结构：单积分器个体引入辅助状态并由 $\hat v_{i0}\triangleq\iota_i+u_i$ 给出速度估计（$u_i$ 与目标加速度在误差动态中相互抵消），双积分器个体直接对 $\hat v_{i0}$ 积分。两族估计器在误差坐标下归并为**同一个**二阶误差系统，其增益满足一个显式的代数条件（涉及初始图矩阵 $\mathcal{L}(0)+\mathcal{B}$ 的最小特征值与扰动/目标加速度的界）。
 
-**（2）积分型人工势场（iAPF）。** 排斥项 $\phi_i^r$ 由邻居间距离驱动，在安全距离 $d$ 处发散（保证避碰）；吸引项 $\phi_i^p$ 作用于**初始邻居**，在通信半径 $\mu$ 处发散（保证初始边不丢失）；二者均选取为仅在局部区间非零的分段函数，且由于邻居集对称，满足**零和性** $\sum_i \phi_i^r=\sum_i\phi_i^p=\mathbf 0$——这是后续用质心关系论证凸包含的结构性前提。势场本身由积分动态生成并被同步估计，从而使控制律只依赖位移测量。
+**积分型人工势场（iAPF）。** 排斥项 $\phi_i^r$ 由邻居间距离驱动，在安全距离 $d$ 处发散（保证避碰）；吸引项 $\phi_i^p$ 作用于**初始邻居**，在通信半径 $\mu$ 处发散（保证初始边不丢失）；二者均选取为仅在局部区间非零的分段函数，且由于邻居集对称，满足**零和性** $\sum_i \phi_i^r=\sum_i\phi_i^p=\mathbf 0$——这是后续用质心关系论证凸包含的结构性前提。势场本身由积分动态生成并被同步估计，从而使控制律只依赖位移测量。
 
-**（3）连续 RISE 合围控制律。** 取复合误差
+**连续 RISE 合围控制律。** 取复合误差
 $$s_{i0}=\begin{cases} p_{i0}+\Phi_i, & i\in\mathcal{V}_1,\\ \dot p_{i0}+k_2p_{i0}+\Phi_i, & i\in\mathcal{V}_2,\end{cases}$$
 并以其估计 $\hat s_{i0}$ 代替真实值，构造含积分项与符号函数积分项的连续控制律，开关增益按阶次分别由目标速度/加速度/加加速度/加加加速度与扰动导数之界给出。由于符号函数仅出现在积分号内，控制输入是**局部绝对连续**的。
 
-**（4）理论结果。** 通过把经典 RISE 引理推广到多维情形，并给出估计器的有限时间收敛引理，最终证明：在扰动与目标机动仅有界、机器人仅能测量位移的条件下，混合阶次闭环系统的任一最大解存在至 $[0,\infty)$，且 P1—P4 同时成立。证明采用**阶梯式结构**：先在「初始边保持有效」的有限区间上证估计误差局部有界，再证避碰与连通性（构造与势场相关的 Lyapunov 界），最后调用估计器有限时间收敛引理并完成渐近合围与速度匹配的证明——这样既避免了「估计器需要连通性、连通性又需要估计器」的循环依赖，也给出了非光滑闭环（Filippov 解）的适定性与解的整体存在性。
+**理论结果。** 通过把经典 RISE 引理推广到多维情形，并给出估计器的有限时间收敛引理，最终证明：在扰动与目标机动仅有界、机器人仅能测量位移的条件下，混合阶次闭环系统的任一最大解存在至 $[0,\infty)$，且 P1—P4 同时成立。证明采用**阶梯式结构**：先在「初始边保持有效」的有限区间上证估计误差局部有界，再证避碰与连通性（构造与势场相关的 Lyapunov 界），最后调用估计器有限时间收敛引理并完成渐近合围与速度匹配的证明——这样既避免了「估计器需要连通性、连通性又需要估计器」的循环依赖，也给出了非光滑闭环（Filippov 解）的适定性与解的整体存在性。
 
 ### 4. 仿真结果
 
 在 MATLAB 中构造**混合阶次**场景：5 个机器人（2 个按单积分器接口、3 个按双积分器接口），初始布撒在同一侧，目标沿未知的时变轨迹（匀速平移叠加正弦摆动）运动，每个机器人受**不同相位**的正弦型输入扰动；通信拓扑距离依赖，仅两个机器人为领导者。仿真时长数十秒，采用变步长高阶求解器并对符号函数作连续化近似。
 
-主要观察：
+仿真中，尽管个体动力学和所受扰动不同，机器人仍围绕目标形成凸包，目标到凸包及质心的距离逐步减小，呈现合围趋势（P1）。全过程最小个体间距保持在安全距离以上，初始通信边的间距始终小于通信半径，即仿真区间内 $\mathcal{G}(0)\subseteq\mathcal{G}(t)$，对应 P2 和 P3。相对位移与速度的估计误差迅速衰减至接近零；估计复合变量 $\hat s_{i0}$ 趋于零，真实复合变量 $s_{i0}$ 则趋于由估计瞬态决定的常值偏置，速度匹配误差也逐步减小（P4）。
 
-- **合围（P1）**：尽管动力学异构且受异构扰动，所有机器人最终围绕目标形成凸包；机器人与**质心**到目标的距离均趋于零，质心—目标距离的下降与 P1 的数值表现一致。
-- **安全与连通（P2—P3）**：全过程最小个体间距严格高于安全距离并留有可见裕度；对应初始通信边的间距始终小于通信半径，即 $\mathcal{G}(0)\subseteq\mathcal{G}(t)$ 在整个仿真区间成立，且初始时刻的连通裕度为正。
-- **估计与内部变量**：相对位移、相对速度的估计误差在短时间内迅速衰减近零，与有限时间收敛结论一致；被控的估计复合变量 $\hat s_{i0}$ 收敛到零，而真实复合变量 $s_{i0}$ 收敛到一个由估计瞬态决定的常值偏置；速度匹配误差趋于零（P4）。
-- **与不连续方法的对比**：把 5 个机器人全部设为单积分器，与最新含符号函数的不连续合围算法在同初值、同目标、同扰动下对比。两者在轨迹与队形上表现相近（目标均进入凸包），但**控制信号的本质差别明显**：本方法的输入是连续的——积分项在起始不足 1 秒内累积出一个较大但有限的暂态，此后各分量幅值保持在很小的量级；对比算法的输入在整个仿真过程中持续切换。该对比说明了连续控制输入在减小执行器磨损/抖振方面的潜在收益（本文不对此做定量化承诺）。
+为比较控制信号，将 5 台机器人均设为单积分器，在相同初值、目标轨迹和扰动下与含符号函数的不连续合围算法对比。两种方法均形成目标位于凸包内的队形，但本方法的输入保持连续：积分项在起始不足 1 秒内出现较大但有限的暂态，随后各分量幅值减小；对比算法的输入在整个仿真过程中持续切换。这表明连续输入具有减轻执行器抖振的潜力，实际磨损收益仍需专门实验评估。
 
 ### 5. 实验结果
 
@@ -488,12 +450,7 @@ $$s_{i0}=\begin{cases} p_{i0}+\Phi_i, & i\in\mathcal{V}_1,\\ \dot p_{i0}+k_2p_{i
 
 **场景与结果。** 6 台机器人初始布置在场地一侧，2 台为领导者，目标以红色指示、合围机器人以白色指示，全程以俯视相机记录。实验分三个阶段：阶段 I 目标移动到场地中心、集群完成收拢与凸包形成；阶段 II 目标移动到场地一侧、机器人保持相对目标的近似恒定构型且质心紧贴目标；阶段 III 目标沿圆周轨迹运动、机器人跟踪并维持质心贴合。
 
-定量结果（以厘米为单位，来自校正后的图像）：
-
-- **合围**：目标到 6 台机器人凸包的距离在约 2 秒内降到 $0.5$ cm 以下，此后始终低于 $0.5$ cm（全过程最大值约 $4.4$ cm 出现在 $t=0$）；质心—目标距离由初始约 $26.8$ cm 降至 $1.8$ cm（约 8 秒），此后保持在 $8.4$ cm 以内。
-- **避碰**：全程最小个体间距约 $23.4$ cm，比设定的安全距离高出约 $3.4$ cm。
-- **连通性**：初始满足通信距离的 11 对个体，其间距在整个记录区间始终位于（安全距离, 通信距离）之内；最大间距约 $97.6$ cm 出现在初始时刻，即全过程连通裕度最小约 $2.4$ cm。
-- **精度限制**：校正后位置量化到约 $0.5$ cm，为主导的不确定度来源（未做独立标定）。
+校正后的图像数据显示，目标到 6 台机器人凸包的距离在约 2 秒内降至 $0.5$ cm 以下，此后保持在这一范围内；全过程最大值约 $4.4$ cm，出现在 $t=0$。质心—目标距离从初始约 $26.8$ cm 降至约 8 秒时的 $1.8$ cm，此后不超过 $8.4$ cm。全程最小个体间距约 $23.4$ cm，高于设定安全距离约 $3.4$ cm；初始满足通信距离的 11 对个体，其间距始终处于安全距离与通信距离之间，最大间距约 $97.6$ cm 出现在初始时刻，对应的最小连通裕度约 $2.4$ cm。上述数据的主要精度限制来自校正后约 $0.5$ cm 的位置量化；目前尚无独立标定结果。
 
 **结论与局限。** 该实验作为**概念验证**表明：在仅有相对位移测量、目标机动未知、动力学异构的条件下，所提方法能够在真实集群上完成合围—保持—跟踪三阶段任务，并在厘米量级上满足安全与连通指标。局限在于：混合阶次与分布式信息模式由软件模拟，物理执行器非理想，位置精度受单目相机标定限制；这些将在第 6 章通过引入更精确的定位与动力学级实现加以改进。
 
@@ -512,8 +469,9 @@ $$s_{i0}=\begin{cases} p_{i0}+\Phi_i, & i\in\mathcal{V}_1,\\ \dot p_{i0}+k_2p_{i
 ### 附：本稿待补充事项
 
 1. 个人与学科信息（学科专业、指导老师、开题时间起点）。
-2. 参考文献中 13 条标「作者信息待补」的条目（均为 okb 已入库文献），需从 okb 详情页补全作者与卷期页；全书统一为 GB/T 7714 格式。
-3. 「二、选题依据」已全部改用 okb 库内文献（[32] 为本组投稿中工作，例外）。若希望缩小篇幅，可删去 [14]–[24] 中与平台无关的条目。
-4. 研究计划表中的时间起点需与学院要求及导师意见对齐。
-5. 3.1 节研究目标与 3.3 节关键问题可在与导师讨论后进一步收敛（当前为覆盖面较全的版本）。
-6. 若第 6 章不足以独立成章，按「一、2」的备选方案合并。
+2. 参考文献的作者、题名、来源、年份与 DOI 已据 okb 条目逐条核对，缺失的 DOI 已全部补齐，[11] 由「et al.」补全为 4 位作者，[21][25][31][35][36][44][48] 的卷期页已补全；[39] 的卷期页尚需与期刊官网核对；全文格式需按学院要求统一为 GB/T 7714。
+3. 本人尚在投稿中的稿件（含 IEEE Trans. Robot. 在审的混合阶次集群合围手稿）未列入参考文献，自研内容统一在第四部分叙述。
+4. 「二、选题依据」的参考文献仅保留已入库条目；若希望缩小篇幅，可删去 [14]–[24] 中与平台无关的条目。
+5. 研究计划表中的时间起点需与学院要求及导师意见对齐。
+6. 3.1 节研究目标与 3.3 节关键问题可在与导师讨论后进一步收敛（当前为覆盖面较全的版本）。
+7. 若第 6 章不足以独立成章，按「一、2」的备选方案合并。
