@@ -97,7 +97,8 @@ STYLES = [
     # 参考文献条目
     '<w:style w:type="paragraph" w:styleId="Bibliography">'
     '<w:name w:val="Bibliography"/><w:basedOn w:val="Normal"/><w:qFormat/>'
-    '<w:pPr><w:spacing w:before="0" w:after="40" w:line="320" w:lineRule="auto"/>'
+    '<w:pPr><w:autoSpaceDE w:val="0"/><w:autoSpaceDN w:val="0"/>'
+    '<w:spacing w:before="0" w:after="40" w:line="320" w:lineRule="auto"/>'
     '<w:ind w:left="482" w:hanging="482"/><w:jc w:val="left"/></w:pPr>'
     '<w:rPr><w:sz w:val="21"/><w:szCs w:val="21"/></w:rPr></w:style>',
     # 图片与图注（居中）

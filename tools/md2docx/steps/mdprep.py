@@ -1,21 +1,25 @@
 # -*- coding: utf-8 -*-
 """步骤 1/2：Markdown 预处理（文献交叉引用 + 图注 + 排版规范化）。
 
-做五件事：
+文献部分：
 
-1. **标题提取**：把文档首个一级标题 `# 题目` 变成 pandoc 的 `title` 元数据，
-   由 reference.docx 的 `Title` 样式排版（居中、黑体、小二）。
-2. **文献块识别**：任何标题行中含「参考文献」的小节（如 `### 2.4 主要参考文献`）
-   都视为文献块，其内形如 `[3] 作者…` 的条目改写为
-   `[\\[3\\]]{#ref_3} 作者…`——书签**只包住 `[3]` 标签本身**，这样后处理生成的
-   Word 交叉引用域（REF）回显的正是 `[3]`。
-3. **正文引用 → 内链**：`[3]` → `[\\[3\\]](#ref_3)`；`<sup>[3]</sup>` 保留上标，
-   改写为 `[^\\[3\\]^](#ref_3)`（pandoc 的 superscript + link 组合）。
-   区间引用 `[3]–[6]` 链接到区间首条；`[7][8]` 拆成两个引用。
+1. **按正文首次引用顺序重编号**（GB/T 7714 顺序编码制）：正文第一次出现的引用为
+   [1]，依次类推；文献表按新编号重排为单一平坦列表（`--ref-order list` 可改为
+   保持文献表顺序，`--keep-ref-groups` 可保留分组小标题）。
+2. **条目规范化**（`--no-gbt` 可关）：删除 `okb #id`、「（作者信息待补）」等内部标记；
+   英文作者改为“姓 名缩写”（`B. M. Chen` → `CHEN B M`），作者多于 3 位取前 3 +
+   等/et al；页区间改用半角连字符；括号内全为西文时改用半角括号。
+3. **引用 → 内链**：`<sup>[3]</sup>` → 上标内链，`[3]` → 普通内链；区间引用（如
+   `[3]–[6]`）按新编号重新压缩成若干连续段（`[5]–[8]`、`[9]、[24]–[27]`）。
    数学公式 `$…$`、行内代码 `` `…` `` 内的方括号一律不处理。
-4. **图注**：`**图 1** 说明` → `[**图 1** 说明]{#fig_1}`，正文 `图 1` → 内链。
-5. **排版清理**：去掉残留的 `<sup>` / `<br>` 标签；把 ASCII 直引号配对为中文
-   引号（避免 pandoc smart 扩展在中文环境把 `"…"` 一律判成右引号）。
+
+其他：
+
+4. **标题提取**：文档首个一级标题 `# 题目` 变成 pandoc 的 `title` 元数据，由
+   reference.docx 的 `Title` 样式排版（居中、黑体、小二）。
+5. **图注**：`**图 1** 说明` → 书签，正文 `图 1` → 内链。
+6. **排版清理**：去残留的 `<sup>` / `<br>` 标签、折叠长 `&nbsp;` 缩进、直角引号
+   `「」` 转中文双/单引号 `“”‘’`、ASCII 直引号配对成 `“…”`。
 """
 import re
 
@@ -109,6 +113,55 @@ def _cite_link(num, end, sup):
     return "[%s](#ref_%d)" % (label, num)
 
 
+# 单条引用 [3] / [3-6]，或成对区间 [3]–[6]（本文稿用的是后者）
+CITE_ANY_RE = re.compile(r"\[(\d+)\]\s*[-\u2013~]\s*\[(\d+)\]"
+                         r"|\[(\d+)(?:[-\u2013~](\d+))?\]")
+
+
+def _cite_md(m, mapping, sup, stats):
+    """把一个引用片段转成内链文本；区间会按新编号重新压缩。"""
+    if m.group(1):
+        a, b = int(m.group(1)), int(m.group(2))
+    else:
+        a = int(m.group(3))
+        b = int(m.group(4)) if m.group(4) else None
+
+    if b is None:
+        new = mapping.get(a)
+        if new is None:
+            stats["missing"].add(a)
+            return None
+        stats["sup" if sup else "cite"] += 1
+        return _cite_link(new, None, sup)
+
+    lo, hi = (a, b) if a <= b else (b, a)
+    olds = list(range(lo, hi + 1))
+    for n in olds:
+        if n not in mapping:
+            stats["missing"].add(n)
+    news = sorted({mapping[n] for n in olds if n in mapping})
+    if not news:
+        return None
+    # 把新编号切成连续段：单条 → [7]，连续段 → [7]–[9]
+    runs = []
+    for n in news:
+        if runs and n == runs[-1][-1] + 1:
+            runs[-1].append(n)
+        else:
+            runs.append([n])
+    dash = "^\u2013^" if sup else "\u2013"
+    parts = []
+    for run in runs:
+        if len(run) == 1:
+            parts.append(_cite_link(run[0], None, sup))
+        else:
+            parts.append(_cite_link(run[0], None, sup) + dash +
+                         _cite_link(run[-1], None, sup))
+        stats["sup" if sup else "cite"] += len(run)
+    sep = "^\u3001^" if sup else "\u3001"
+    return sep.join(parts)
+
+
 def _transform_body(line, mapping, stats):
     """改写正文中的引用（文献块之外的行）。mapping: 旧编号 -> 新编号。"""
     if "](#ref_" in line:  # 幂等：已处理过
@@ -119,19 +172,15 @@ def _transform_body(line, mapping, stats):
     def _sup(m):
         inner = m.group(1)
         out, pos, hit = [], 0, False
-        for cm in CITE_RE.finditer(inner):
-            old = int(cm.group(1))
-            end = int(cm.group(2)) if cm.group(2) else None
+        for cm in CITE_ANY_RE.finditer(inner):
             pre = inner[pos:cm.start()]
             if pre:
                 out.append(_sup_wrap(pre))
-            num = mapping.get(old)
-            if num is not None:
+            md = _cite_md(cm, mapping, True, stats)
+            if md:
                 hit = True
-                out.append(ln.token(_cite_link(num, mapping.get(end) if end else None, True)))
-                stats["sup"] += 1
+                out.append(ln.token(md))
             else:
-                stats["missing"].add(old)
                 out.append(cm.group(0))
             pos = cm.end()
         tail = inner[pos:]
@@ -149,16 +198,10 @@ def _transform_body(line, mapping, stats):
 
     # 2) 普通引用 [1] / [3]–[6]
     def _plain(m):
-        old = int(m.group(1))
-        end = int(m.group(2)) if m.group(2) else None
-        num = mapping.get(old)
-        if num is None:
-            stats["missing"].add(old)
-            return m.group(0)
-        stats["cite"] += 1
-        return ln.token(_cite_link(num, mapping.get(end) if end else None, False))
+        md = _cite_md(m, mapping, False, stats)
+        return ln.token(md) if md else m.group(0)
 
-    text = CITE_RE.sub(_plain, text)
+    text = CITE_ANY_RE.sub(_plain, text)
     text = _normalize_quotes(text)
     return ln.restore(text)
 
@@ -245,7 +288,8 @@ _EN_LIST = re.compile(r"^(%s(?:\s*,\s*%s)*)\.\s+" % (_EN_NAME, _EN_ITEM))
 _EN_ONE = re.compile(r"^((?:[A-Z]\.\s*)+)\s*(%s)$" % _EN_SURNAME)
 
 _CN_NAME = r"[\u4e00-\u9fff]{2,4}"
-_CN_LIST = re.compile(r"^(%s(?:\s*,\s*%s)*)\.\s*" % (_CN_NAME, _CN_NAME))
+_CN_ITEM = r"(?:%s|等)" % _CN_NAME
+_CN_LIST = re.compile(r"^(%s(?:\s*,\s*%s)*)\.\s*" % (_CN_NAME, _CN_ITEM))
 
 
 def clean_entry(text):
@@ -291,11 +335,26 @@ def _gbt_authors(s):
     return s
 
 
+_ASCII_PAREN = re.compile(r"（([^（）]*)）")
+
+
+def _halfwidth_parens(s):
+    """括号内全是西文时改用半角括号（全角括号夹西文会留下很大的字间距）。"""
+    def repl(m):
+        inner = m.group(1)
+        if not inner.strip() or re.search(r"[\u4e00-\u9fff]", inner):
+            return m.group(0)
+        return " (%s)" % inner.strip()
+
+    return _ASCII_PAREN.sub(repl, s)
+
+
 def gbt_entry(text):
     """将一条文献整理为国标（GB/T 7714）形式。"""
     s = clean_entry(text)
     s = re.sub(r"(?<=\d)[\u2013\u2014](?=\d)", "-", s)  # 页/年区间用半角连字符
     s = _gbt_authors(s)
+    s = _halfwidth_parens(s)
     s = re.sub(r"\s+", " ", s).strip()
     if not s.endswith((".", "．", "。", "）")):
         s += "."
@@ -384,8 +443,8 @@ def run(src, dst, ref_order="citation", flat_refs=True, clean_refs=True,
         raw = entry_text.get(num, "")
         base = clean_entry(raw) if clean_refs else raw
         if gbt_refs and not (_CN_LIST.match(base) or _EN_LIST.match(base)):
-            todo.append(num)
-        fmt[num] = gbt_entry(raw) if gbt_refs else base
+            todo.append(mapping[num])
+        fmt[mapping[num]] = gbt_entry(raw) if gbt_refs else base
     if gbt_refs:
         log("  文献条目：GB/T 7714 格式规范化（>3 作者取前 3 + 等/et al）")
     if clean_refs:
